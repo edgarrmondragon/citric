@@ -172,6 +172,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
             timeout=timeout,
         )
         self.__server_version: ServerVersion | None = None
+        self._questions_cache: dict[int, list[types.QuestionsListElement]] = {}
 
     def close(self) -> None:
         """Close client session."""
@@ -463,7 +464,10 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Returns:
             Question mapping.
         """
-        return {q["title"]: q for q in self.list_questions(survey_id)}
+        questions = self._questions_cache.get(survey_id)
+        if questions is None:
+            questions = self.list_questions(survey_id)
+        return {q["title"]: q for q in questions}
 
     def _fieldname_from_question(self, question: types.QuestionsListElement) -> str:
         return (
@@ -709,6 +713,14 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return self.session.delete_response(survey_id, response_id)
 
+    def _get_question_survey_id_from_cache(self, question_id: int) -> int | None:
+        for survey_id, questions in self._questions_cache.items():
+            for question in questions:
+                if question["qid"] == question_id:
+                    return survey_id
+
+        return None
+
     def delete_question(self, question_id: int) -> int:
         """Delete a survey.
 
@@ -723,6 +735,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
         .. versionadded:: 0.1.0
         .. minlimesurvey:: 5.3.19
         """
+        survey_id = self._get_question_survey_id_from_cache(question_id)
+        if survey_id:
+            self._questions_cache.pop(survey_id, None)
         return self.session.delete_question(question_id)
 
     def delete_survey(self, survey_id: int) -> types.OperationStatus:
@@ -1558,6 +1573,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
            and ``new_question_help`` optional parameters.
         """
         contents = base64.b64encode(file.read()).decode()
+        self._questions_cache.pop(survey_id, None)
         return self.session.import_question(
             survey_id,
             group_id,
@@ -1731,7 +1747,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 0.0.1
         """
-        return self.session.list_questions(survey_id, group_id, language)
+        questions = self.session.list_questions(survey_id, group_id, language)
+        self._questions_cache[survey_id] = questions
+        return questions
 
     def list_quotas(self, survey_id: int) -> list[types.QuotaListElement]:
         """Get all quotas for a LimeSurvey survey.
@@ -1890,6 +1908,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 0.0.11
         """
+        survey_id = self._get_question_survey_id_from_cache(question_id)
+        if survey_id:
+            self._questions_cache.pop(survey_id, None)
         return self.session.set_question_properties(question_id, properties, language)
 
     def set_quota_properties(
