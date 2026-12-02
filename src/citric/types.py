@@ -717,6 +717,14 @@ class SurveyProperties(TypedDict, total=False):
     sid: int
     """The survey ID."""
 
+    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
+    # https://github.com/LimeSurvey/LimeSurvey/pull/5236
+    code: str | None
+    """The survey code, an internal title of up to 128 characters.
+
+    .. version-added:: NEXT_VERSION
+    """
+
     owner_id: int
     """The survey owner ID."""
 
@@ -1461,6 +1469,15 @@ class RESTSurveyDetail(TypedDict):
     """
 
     sid: int
+
+    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
+    # https://github.com/LimeSurvey/LimeSurvey/pull/5236
+    code: NotRequired[str | None]
+    """The survey code, an internal title of up to 128 characters.
+
+    .. version-added:: NEXT_VERSION
+    """
+
     gsid: int
     ownerId: int
     active: bool
@@ -1541,8 +1558,6 @@ class RESTSurveyDetail(TypedDict):
     questionGroups: list[RESTQuestionGroup]
     """Question groups, with their questions and answers."""
 
-    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
-    # https://github.com/LimeSurvey/LimeSurvey/pull/5553
     answerOptionLayouts: NotRequired[dict[str, str]]
     """Answer option layout of each question type that has answer options.
 
@@ -1551,6 +1566,7 @@ class RESTSurveyDetail(TypedDict):
     answer options.
 
     .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.12.0
     """
 
     templateInherited: str
@@ -1623,12 +1639,11 @@ class RESTSurveyResponsesMeta(TypedDict):
     sort: Any
     """The sort definition sent in the request."""
 
-    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
-    # https://github.com/LimeSurvey/LimeSurvey/pull/5555
     sortableColumns: NotRequired[list[str]]
     """Keys of the response columns that the responses can be sorted by.
 
     .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.12.0
     """
 
 
