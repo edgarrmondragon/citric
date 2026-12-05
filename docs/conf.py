@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 import citric
 
@@ -74,12 +74,17 @@ nitpick_ignore = {
 # -- Options for HTML output -----------------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
+html_favicon: Final[str] = "static/pythons.svg"
 html_theme = "furo"
+html_static_path = ["static"]
 html_theme_options = {
     "navigation_with_keys": True,
     "source_repository": "https://github.com/edgarrmondragon/citric/",
     "source_branch": "main",
     "source_directory": "docs/",
+    "light_logo": "stacked-light.svg",
+    "dark_logo": "stacked-dark.svg",
+    "sidebar_hide_name": True,
 }
 html_title = "Citric - Python client for LimeSurvey"
 html_short_title = "Citric"
