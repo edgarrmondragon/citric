@@ -1,0 +1,5 @@
+kind: Typing
+body: Added the `code` key to `citric.types.SurveyProperties` and `citric.types.RESTSurveyDetail`, which an upcoming LimeSurvey release returns
+time: 2026-11-28T22:00:00.000000+00:00
+custom:
+    Issue: "1934"
