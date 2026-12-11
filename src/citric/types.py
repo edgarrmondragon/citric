@@ -717,12 +717,11 @@ class SurveyProperties(TypedDict, total=False):
     sid: int
     """The survey ID."""
 
-    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
-    # https://github.com/LimeSurvey/LimeSurvey/pull/5236
     code: str | None
     """The survey code, an internal title of up to 128 characters.
 
     .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.13.0
     """
 
     owner_id: int
@@ -1470,12 +1469,11 @@ class RESTSurveyDetail(TypedDict):
 
     sid: int
 
-    # TODO(edgarrmondragon): Add a `minlimesurveyattribute` directive once released.
-    # https://github.com/LimeSurvey/LimeSurvey/pull/5236
     code: NotRequired[str | None]
     """The survey code, an internal title of up to 128 characters.
 
     .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.13.0
     """
 
     gsid: int
