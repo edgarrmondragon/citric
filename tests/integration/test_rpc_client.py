@@ -1121,7 +1121,12 @@ def test_responses(  # ruff:ignore[too-many-statements]
     ):
         client.update_response(survey_id, responses[0])
 
-    assert client.update_responses(survey_id, responses[0:2]) == [False, True]
+    result = client.update_responses(survey_id, responses[0:2])
+
+    assert len(result) == 2
+    assert isinstance(result[0], LimeSurveyStatusError)
+    assert result[0].args[0] == "No matching Response (error code: ERR_NOT_FOUND)"
+    assert result[1] is True
 
 
 @pytest.mark.integration_test

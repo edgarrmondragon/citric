@@ -4,8 +4,6 @@
 
 from __future__ import annotations
 
-from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
-
 __lazy_modules__ = {
     "base64",
     "citric.session",
@@ -28,6 +26,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Literal, overload
 
 from citric import enums
+from citric.exceptions import LimeSurveyStatusError
 from citric.session import Session, _check_result_status
 from citric.transport._constants import DEFAULT_TIMEOUT
 from citric.transport._default import _transport_or_default
@@ -596,7 +595,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
     def update_responses(
         self, survey_id: int, responses_data: Iterable[Mapping[str, Any]]
-    ) -> list[bool]:
+    ) -> list[bool | LimeSurveyStatusError]:
         """Update multiple responses.
 
         Args:
@@ -604,19 +603,19 @@ class Client:  # ruff: ignore[too-many-public-methods]
             responses_data: Iterable of responses data to update.
 
         Returns:
-            A dictionary that has response ID or token as keys and True if the response
-            was updated, False otherwise as value.
+            A list of values being True if the response was updated, False
+            otherwise, or a LimeSurveyStatusError if risen.
 
-        .. versionadded:: 3.0.1
+        .. versionadded:: NEXT_VERSION
         """
-        results: list[bool] = []
+        results: list[bool | LimeSurveyStatusError] = []
         questions = self._get_question_mapping(survey_id)
         for response_data in responses_data:
             data = self._map_response_keys(response_data, questions)
             try:
                 result = self.session.update_response(survey_id, data)
-            except (LimeSurveyStatusError, LimeSurveyApiError):
-                result = False
+            except LimeSurveyStatusError as err:
+                result = err
             results.append(result)
         return results
 
