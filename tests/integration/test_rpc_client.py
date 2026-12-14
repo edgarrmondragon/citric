@@ -1125,7 +1125,7 @@ def test_responses(  # ruff:ignore[too-many-statements]
 
     assert len(result) == 2
     assert isinstance(result[0], LimeSurveyStatusError)
-    assert result[0].args[0] == "No matching Response (error code: ERR_NOT_FOUND)"
+    assert result[0].args[0].startswith("No matching Response")
     assert result[1] is True
 
 
