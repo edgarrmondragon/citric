@@ -1,0 +1,5 @@
+kind: Fixed
+body: The `fields` argument of `Client.export_responses` is now honored when exporting by token, and combining a token with `from_response_id`, `to_response_id` or `additional_options` raises a `ValueError`
+time: 2026-12-15T04:38:11.000000+00:00
+custom:
+    Issue: "1941"
