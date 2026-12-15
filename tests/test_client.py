@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 import sys
@@ -144,6 +145,58 @@ def test_lazy_connect():
     client.close()
     assert transport.methods == ["get_session_key", "release_session_key"]
     assert client.session.closed
+
+
+class _ExportTransport(_RecordingTransport):
+    @override
+    def request(
+        self,
+        *args: Any,
+        data: str | bytes | Iterable[bytes] | None = None,
+        **kwargs: Any,
+    ) -> _Response:
+        response = super().request(*args, data=data, **kwargs)
+        if self.methods[-1] == "export_responses_by_token":
+            response.data["result"] = base64.b64encode(DUMMY_FILE_CONTENTS).decode()
+        return response
+
+
+def test_export_responses_by_token_fields():
+    """The fields are sent where export_responses_by_token expects them."""
+    transport = _ExportTransport()
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        content = client.export_responses(1, token="T00000", fields=["token"])
+
+    assert content == DUMMY_FILE_CONTENTS
+    params = transport.params[transport.methods.index("export_responses_by_token")]
+    assert params == [
+        SESSION_KEY,
+        1,
+        "json",
+        "T00000",
+        None,
+        "all",
+        "code",
+        "short",
+        ["token"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"from_response_id": 1},
+        {"to_response_id": 2},
+        {"additional_options": {"convertY": True}},
+    ],
+)
+def test_export_responses_by_token_unsupported_params(
+    client: Client,
+    kwargs: dict[str, Any],
+):
+    """Parameters that export_responses_by_token doesn't take are rejected."""
+    with pytest.raises(ValueError, match="not supported when exporting responses"):
+        client.export_responses(1, token="T00000", **kwargs)
 
 
 def test_close_without_connecting():

@@ -1039,6 +1039,12 @@ def test_responses(  # ruff:ignore[too-many-statements]
     # Export existing response works
     client.export_responses(survey_id, token="T00000")
 
+    with subtests.test(msg="Export selected fields by token"):
+        json_data = json.loads(
+            client.export_responses(survey_id, token="T00002", fields=["token"]),
+        )
+        assert json_data["responses"] == [{"token": "T00002"}]
+
     with subtests.test(msg="Convert Y to 'true' and N to 'false'"):
         json_responses = client.export_responses(
             survey_id,
