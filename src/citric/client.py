@@ -802,6 +802,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Returns:
             Content bytes of exported to file.
 
+        Raises:
+            ValueError: If ``token`` is combined with ``from_response_id``,
+                ``to_response_id`` or ``additional_options``, which LimeSurvey
+                doesn't support when exporting responses by token.
+
         .. versionadded:: 0.0.1
 
         .. versionchanged:: 0.0.2
@@ -809,6 +814,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 1.4.0
            The ``additional_options`` parameter.
+
+        .. versionchanged:: NEXT_VERSION
+           The ``fields`` parameter is now honored when exporting by token, and
+           unsupported parameters raise a :py:class:`ValueError` instead of being
+           sent in the wrong position.
         """
         if token is None:
             return base64.b64decode(
@@ -826,6 +836,19 @@ class Client:  # ruff: ignore[too-many-public-methods]
                 ),
             )
 
+        # export_responses_by_token doesn't take a response ID range or additional
+        # options, so passing them would shift `fields` out of place
+        if (
+            from_response_id is not None
+            or to_response_id is not None
+            or additional_options is not None
+        ):
+            msg = (
+                "from_response_id, to_response_id and additional_options are not "
+                "supported when exporting responses by token"
+            )
+            raise ValueError(msg)
+
         return base64.b64decode(
             self.session.export_responses_by_token(
                 survey_id,
@@ -835,10 +858,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
                 enums.SurveyCompletionStatus(completion_status),
                 enums.HeadingType(heading_type),
                 enums.ResponseType(response_type),
-                from_response_id,
-                to_response_id,
                 fields,
-                additional_options,
             ),
         )
 
@@ -877,7 +897,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
 
         Raises:
-            ValueError: If the received JSON has not the expected structure
+            ValueError: If the received JSON has not the expected structure, or if
+                ``token`` is combined with ``from_response_id``, ``to_response_id``
+                or ``additional_options``.
 
         .. versionadded:: 2.2.2
         """
@@ -923,7 +945,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             filename: Target file path.
             survey_id: Survey from which responses should be exported.
-            token: Optional participant token to get responses for.
+            token: Optional participant token to get responses for. Can't be
+                combined with ``from_response_id``, ``to_response_id`` or
+                ``additional_options``.
             file_format: Type of export. One of PDF, CSV, XLS, DOC or JSON.
             language: Export responses made to this language version of the survey.
             completion_status: Incomplete, complete or all.
