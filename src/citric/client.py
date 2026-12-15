@@ -897,7 +897,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
 
         Raises:
-            ValueError: If the received JSON has not the expected structure
+            ValueError: If the received JSON has not the expected structure, or if
+                ``token`` is combined with ``from_response_id``, ``to_response_id``
+                or ``additional_options``.
 
         .. versionadded:: 2.2.2
         """
@@ -943,7 +945,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             filename: Target file path.
             survey_id: Survey from which responses should be exported.
-            token: Optional participant token to get responses for.
+            token: Optional participant token to get responses for. Can't be
+                combined with ``from_response_id``, ``to_response_id`` or
+                ``additional_options``.
             file_format: Type of export. One of PDF, CSV, XLS, DOC or JSON.
             language: Export responses made to this language version of the survey.
             completion_status: Incomplete, complete or all.
