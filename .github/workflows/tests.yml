@@ -172,7 +172,7 @@ jobs:
 
   docker_tags:
     name: Get Docker tags
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-slim
     outputs:
       tags: ${{ steps.tags.outputs.tags }}
       includes: ${{ steps.tags.outputs.includes }}
@@ -276,7 +276,7 @@ jobs:
 
   coverage:
     name: Coverage
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-slim
     needs: [tests, integration]
     permissions:
       contents: read

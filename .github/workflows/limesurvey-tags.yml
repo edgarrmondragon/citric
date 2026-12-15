@@ -21,7 +21,7 @@ permissions: {}
 jobs:
   update-tags:
     name: Update tags
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-slim
     permissions:
       pull-requests: write  # to create and update PRs
     steps:
@@ -93,7 +93,8 @@ jobs:
         EOF
 
         # If a PR already exists the push already updated it, so creation is skipped.
-        if ! gh pr list --head "$branch_name" --json number --jq '.[0].number' | grep -q .; then
+        existing_pr=$(gh pr list --head "$branch_name" --json number --jq '.[0].number // empty')
+        if [ -z "$existing_pr" ]; then
           gh pr create \
             --title "chore: Update LimeSurvey Docker tags" \
             --body-file /tmp/pr-body.md
