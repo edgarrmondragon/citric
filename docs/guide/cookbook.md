@@ -6,7 +6,7 @@
 
 # Cookbook
 
-For the full JSON-RPC reference, see the [RemoteControl 2 API docs][rc2api].
+For the full JSON-RPC reference, see the [RemoteControl 2 API source code][rc2api].
 
 ## Automatically close the session with a context manager
 
