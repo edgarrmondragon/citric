@@ -1,0 +1,5 @@
+kind: Documentation
+body: Replace broken links to LimeSurvey JSON-RPC reference docs with links to the LimeSurvey source code
+time: 2026-12-16T17:18:33.235036-06:00
+custom:
+    Issue: "1943"

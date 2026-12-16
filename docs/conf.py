@@ -99,7 +99,7 @@ autodoc_typehints_description_target = "documented"
 
 extlinks = {
     "rpc_method": (
-        "https://api.limesurvey.org/classes/remotecontrol-handle.html#method_%s",
+        "https://github.com/LimeSurvey/LimeSurvey/blob/master/application/helpers/remotecontrol/remotecontrol_handle.php?plain=1#:~:text=function%%20%s%%28",
         "RPC method %s",
     ),
     "ls_manual": (

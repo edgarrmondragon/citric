@@ -180,5 +180,5 @@ Then, in _R_, use the `reticulate` package to call the Python script and use the
 - [Download responses and analyze them with DuckDB](https://github.com/edgarrmondragon/citric/blob/main/docs/notebooks/duckdb.ipynb)
 - [Download responses and save them to a SQLite database](https://github.com/edgarrmondragon/citric/blob/main/docs/notebooks/pandas_sqlite.ipynb)
 
-[rc2api]: https://api.limesurvey.org/classes/remotecontrol_handle.html
+[rc2api]: https://github.com/LimeSurvey/LimeSurvey/blob/master/application/helpers/remotecontrol/remotecontrol_handle.php
 [reticulate]: https://rstudio.github.io/reticulate/

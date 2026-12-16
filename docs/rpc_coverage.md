@@ -1,6 +1,6 @@
 # RPC method coverage
 
-Full list of methods is available at [the Remote Control documentation](https://api.limesurvey.org/classes/remotecontrol_handle.html).
+Full list of methods is available at the [RemoteControl handler source](https://github.com/LimeSurvey/LimeSurvey/blob/master/application/helpers/remotecontrol/remotecontrol_handle.php).
 
 | Name | Implemented | Description |
 | :----------------------------- | :------------------------------------------------------------------ | :-------------------------------------------------------------------------------- |
