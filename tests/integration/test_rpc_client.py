@@ -95,7 +95,7 @@ def assert_status_error(
 def participants(faker: Faker) -> list[ParticipantData]:
     """Create participants for a survey."""
     return [
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -103,7 +103,7 @@ def participants(faker: Faker) -> list[ParticipantData]:
             "attribute_1": "Dog person",
             "attribute_2": "Night owl",
         },
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -111,7 +111,7 @@ def participants(faker: Faker) -> list[ParticipantData]:
             "attribute_1": "Cat person",
             "attribute_2": "Early bird",
         },
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -864,7 +864,7 @@ def test_list_participants_with_conditions(
     """Test list_participants with conditions."""
     tokens = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     participants: list[ParticipantData] = [
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
