@@ -1480,13 +1480,18 @@ class RESTSurveyOwner(TypedDict):
 
     Since LimeSurvey 7.15.0, survey details only include the owner's ``uid``,
     ``name``, ``fullName`` and ``email``, so the other keys are not required. See
-    `LimeSurvey#5670 <https://github.com/LimeSurvey/LimeSurvey/pull/5670>`_.
+    `TransformerOutputSurveyDetail.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248>`_.
     """
 
     uid: int
     name: str
     fullName: str
     email: str
+
+    # TODO(edgarrmondragon): Remove these fields, they will no longer be returned by
+    # the API in the future
+    # https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248
     parentId: NotRequired[int]
     lang: NotRequired[str]
     htmlEditorMode: NotRequired[str]
@@ -1913,7 +1918,8 @@ class RESTStatisticsOverviewData(TypedDict):
 
     Empty if the user may not read the responses. An empty PHP array is serialized
     as a JSON list. See
-    `LimeSurvey#5670 <https://github.com/LimeSurvey/LimeSurvey/pull/5670>`_.
+    `StatisticsOverview.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/StatisticsOverview.php#L95-L110>`_.
 
     .. version-added:: 3.1.0
     .. minlimesurveyattribute:: 7.15.0
