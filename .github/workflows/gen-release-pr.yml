@@ -58,6 +58,10 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+    - name: Update release date in CITATION.cff
+      run: |
+        sed -i "s/^date-released: .*/date-released: $(date -u +%F)/" CITATION.cff
+
     - name: Get the latest version
       id: latest
       uses: miniscruff/changie-action@v3.0.1
