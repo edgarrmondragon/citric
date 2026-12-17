@@ -1146,8 +1146,8 @@ class UserDetails(TypedDict, total=False):
     last_login: str | None
     """The user last login."""
 
-    user_status: enums.UserStatus
-    """The user status."""
+    user_status: Literal[0, 1]
+    """The user status. See :class:`citric.enums.UserStatus`."""
 
     expires: str | None
     """The user expiration date."""
