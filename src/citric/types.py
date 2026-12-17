@@ -488,15 +488,19 @@ class QuestionProperties(TypedDict, total=False):
     same_script: int
     """The question same script."""
 
-    available_answers: dict[str, Any] | list[Any]
+    available_answers: dict[str, Any] | list[Any] | Literal["No available answers"]
     """The available answers, keyed by answer code.
+
+    ``"No available answers"`` if the question has no subquestions.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
     """
 
-    answeroptions: dict[str, Any] | list[Any]
+    answeroptions: dict[str, Any] | list[Any] | Literal["No available answer options"]
     """The answer options, keyed by answer code.
+
+    ``"No available answer options"`` if the question has no answer options.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
@@ -511,10 +515,10 @@ class QuestionProperties(TypedDict, total=False):
     defaultvalue: str | None
     """The default value for the requested language."""
 
-    attributes: dict[str, Any]
+    attributes: dict[str, Any] | Literal["No available attributes"]
     """The question attributes."""
 
-    attributes_lang: dict[str, Any]
+    attributes_lang: dict[str, Any] | Literal["No available attributes"]
     """The question attributes language."""
 
 
@@ -1091,13 +1095,13 @@ class UserDetails(TypedDict, total=False):
     parent_id: int
     """The user parent ID."""
 
-    lang: str
+    lang: str | None
     """The user preferred language."""
 
-    email: str
+    email: str | None
     """The user email."""
 
-    htmleditormode: str
+    htmleditormode: str | None
     """The user preferred HTML editor mode."""
 
     templateeditormode: str
@@ -1109,25 +1113,25 @@ class UserDetails(TypedDict, total=False):
     dateformat: int
     """The user date format."""
 
-    created: str
+    created: str | None
     """The user creation date."""
 
-    modified: str
+    modified: str | None
     """The user modification date."""
 
-    validation_key: str
+    validation_key: str | None
     """The user validation key."""
 
-    validation_key_expiration: str
+    validation_key_expiration: str | None
     """The user validation key expiration."""
 
-    last_forgot_email_password: str
+    last_forgot_email_password: str | None
     """The user last forgot email password."""
 
     permissions: list[Permission]
     """The user permissions."""
 
-    last_login: str
+    last_login: str | None
     """The user last login."""
 
     user_status: enums.UserStatus

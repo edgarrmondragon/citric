@@ -635,7 +635,11 @@ def test_import_question_with_attributes(
 
     question_id = client.import_question(q.to_lsq(), survey_id, group_id)
 
-    props = client.get_question_properties(question_id, settings=["attributes"])
+    props = check_type(
+        client.get_question_properties(question_id, settings=["attributes"]),
+        QuestionProperties,
+    )
+    assert isinstance(props["attributes"], dict)
     assert props["attributes"]["cssclass"] == css_class
 
 
