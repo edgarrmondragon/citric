@@ -1476,22 +1476,27 @@ class RESTSurveyGroup(TypedDict):
 
 
 class RESTSurveyOwner(TypedDict):
-    """Survey owner, as returned by the REST API."""
+    """Survey owner, as returned by the REST API.
+
+    Since LimeSurvey 7.15.0, survey details only include the owner's ``uid``,
+    ``name``, ``fullName`` and ``email``, so the other keys are not required. See
+    `LimeSurvey#5670 <https://github.com/LimeSurvey/LimeSurvey/pull/5670>`_.
+    """
 
     uid: int
     name: str
     fullName: str
-    parentId: int
-    lang: str
     email: str
-    htmlEditorMode: str
-    templateEditorMode: str
-    questionSelectorMode: str
-    dateFormat: int
-    lastLogin: str | None
-    created: str | None
-    modified: str | None
-    userStatus: int
+    parentId: NotRequired[int]
+    lang: NotRequired[str]
+    htmlEditorMode: NotRequired[str]
+    templateEditorMode: NotRequired[str]
+    questionSelectorMode: NotRequired[str]
+    dateFormat: NotRequired[int]
+    lastLogin: NotRequired[str | None]
+    created: NotRequired[str | None]
+    modified: NotRequired[str | None]
+    userStatus: NotRequired[int]
 
 
 class RESTShowGroupInfo(TypedDict):
@@ -1902,6 +1907,17 @@ class RESTStatisticsOverviewData(TypedDict):
 
     responses: list[dict[str, Any]]
     """The latest responses, with their answers."""
+
+    surveyQuestions: NotRequired[dict[str, Any] | list[Any]]
+    """Metadata of the question columns of the latest responses, by field name.
+
+    Empty if the user may not read the responses. An empty PHP array is serialized
+    as a JSON list. See
+    `LimeSurvey#5670 <https://github.com/LimeSurvey/LimeSurvey/pull/5670>`_.
+
+    .. version-added:: 3.1.0
+    .. minlimesurveyattribute:: 7.15.0
+    """
 
 
 class RESTStatisticsOverviewResponse(TypedDict):

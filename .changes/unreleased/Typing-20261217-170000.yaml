@@ -1,0 +1,5 @@
+kind: Typing
+body: Made the keys of `citric.types.RESTSurveyOwner` other than `uid`, `name`, `fullName` and `email` not required, since LimeSurvey 7.15.0 no longer returns them in survey details ([LimeSurvey#5670](https://github.com/LimeSurvey/LimeSurvey/pull/5670)), and added the `surveyQuestions` key that LimeSurvey 7.15.0 adds to `citric.types.RESTStatisticsOverviewData`
+time: 2026-12-17T17:00:00.000000+00:00
+custom:
+    Issue: "1947"
