@@ -606,7 +606,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
             A list of values being True if the response was updated, False
             otherwise, or a LimeSurveyStatusError if risen.
 
-        .. versionadded:: NEXT_VERSION
+        .. versionadded:: 3.1.0
         """
         results: list[bool | LimeSurveyStatusError] = []
         questions = self._get_question_mapping(survey_id)
@@ -815,7 +815,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         .. versionadded:: 1.4.0
            The ``additional_options`` parameter.
 
-        .. versionchanged:: NEXT_VERSION
+        .. versionchanged:: 3.1.0
            The ``fields`` parameter is now honored when exporting by token, and
            unsupported parameters raise a :py:class:`ValueError` instead of being
            sent in the wrong position.
