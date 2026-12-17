@@ -507,6 +507,9 @@ class QuestionProperties(TypedDict, total=False):
     default_values: Any
     """The default values."""
 
+    defaultvalue: str | None
+    """The default value for the requested language."""
+
     attributes: dict[str, Any]
     """The question attributes."""
 
@@ -599,13 +602,13 @@ class QuotaListElement(TypedDict):
     """The quota name."""
 
     action: int
-    """The quota limit."""
+    """The quota action."""
 
     limit: int
-    """Whether the quota is active."""
+    """The quota limit."""
 
     active: int
-    """The quota action."""
+    """Whether the quota is active."""
 
     autoload_url: int
     """Whether the quota autoload URL is active."""
@@ -1059,6 +1062,19 @@ class Permission(TypedDict, total=False):
     """Whether the permission can update."""
 
 
+class UserRole(TypedDict):
+    """A role assigned to a user."""
+
+    role_id: int
+    """The role ID."""
+
+    name: str
+    """The role name."""
+
+    description: str
+    """The role description."""
+
+
 class UserDetails(TypedDict, total=False):
     """User details."""
 
@@ -1115,6 +1131,21 @@ class UserDetails(TypedDict, total=False):
 
     user_status: enums.UserStatus
     """The user status."""
+
+    expires: str | None
+    """The user expiration date."""
+
+    session_token: str | None
+    """The user session token."""
+
+    effective_global_permissions: dict[str, dict[str, bool]]
+    """The effective global permissions of the user, including those granted by roles.
+
+    Maps each permission name to a mapping of action to whether it's allowed.
+    """
+
+    roles: list[UserRole]
+    """The roles assigned to the user."""
 
 
 class QuestionReference(TypedDict):

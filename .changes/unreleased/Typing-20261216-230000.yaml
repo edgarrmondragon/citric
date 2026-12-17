@@ -1,0 +1,5 @@
+kind: Typing
+body: Added the `defaultvalue` key to `citric.types.QuestionProperties`, and the `expires`, `session_token`, `effective_global_permissions` and `roles` keys to `citric.types.UserDetails`
+time: 2026-12-16T23:00:00.000000+00:00
+custom:
+    Issue: "1945"
