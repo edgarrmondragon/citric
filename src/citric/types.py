@@ -81,6 +81,7 @@ __all__ = [
     "SurveySummary",
     "SurveyUserActivationSettings",
     "UserDetails",
+    "UserRole",
 ]
 
 Result: TypeAlias = Any
