@@ -69,6 +69,9 @@ replacements:
 - path: CITATION.cff
   find: "^version: \".*\"$"
   replace: "version: \"{{.VersionNoPrefix}}\""
+- path: CITATION.cff
+  find: "^date-released: .*$"
+  replace: 'date-released: {{.Time.Format "2006-01-02"}}'
 custom:
 - key: Issue
   type: int
