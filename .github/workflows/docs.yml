@@ -1,0 +1,81 @@
+name: Docs
+
+permissions: {}
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+    - docs/**
+    - src/**
+    - README.md
+    - lychee.toml
+    - noxfile.py
+    - requirements/pylock.docs.toml
+    - .readthedocs.yaml
+    - .github/workflows/docs.yml
+  push:
+    branches:
+    - 'main'
+    paths:
+    - docs/**
+    - src/**
+    - README.md
+    - lychee.toml
+    - noxfile.py
+    - requirements/pylock.docs.toml
+    - .readthedocs.yaml
+    - .github/workflows/docs.yml
+  schedule:
+  # Catch link rot even when nothing changes
+  - cron: "40 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+  # renovate: datasource=pypi depName=nox
+  NOX_VERSION: 2026.10.20
+  # renovate: datasource=pypi depName=uv
+  UV_VERSION: 0.13.7
+
+jobs:
+  docs:
+    name: Build docs and check links
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+    - name: Check out the repository
+      uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+
+    - uses: actions/setup-python@v7.1.0
+      with:
+        python-version: 3.x
+
+    - name: Install tools
+      uses: $/.github/actions/install-tools
+      with:
+        nox-version: ${{ env.NOX_VERSION }}
+        uv-version: ${{ env.UV_VERSION }}
+        uv-cache-suffix: docs
+
+    - name: Build docs
+      run: ./noxfile.py -s docs-build
+
+    - name: Check links
+      uses: lycheeverse/lychee-action@v2.9.0
+      with:
+        # Links to this repo's main branch are checked against the checkout, so
+        # pages and modules added in a pull request don't fail.
+        args: >-
+          --root-dir ${{ github.workspace }}/build
+          --remap '^https://github\.com/edgarrmondragon/citric/(?:tree|blob)/main/([^?#]*).* file://${{ github.workspace }}/$1'
+          'build/**/*.html'
+        token: ${{ github.token }}
+        jobSummary: true

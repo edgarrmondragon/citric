@@ -138,8 +138,12 @@ def linkcode_resolve(domain: str, info: dict) -> str | None:
         return None
     if not info["module"]:
         return None
-    filename = info["module"].replace(".", "/")
-    return f"https://github.com/edgarrmondragon/citric/tree/main/src/{filename}.py"
+    path = Path("src", *info["module"].split("."))
+    if (Path(__file__).parent.parent / path).is_dir():
+        path /= "__init__.py"
+    else:
+        path = path.with_suffix(".py")
+    return f"https://github.com/edgarrmondragon/citric/blob/main/{path.as_posix()}"
 
 
 # -- Options for Napoleon --------------------------------------------------------------

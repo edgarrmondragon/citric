@@ -1,0 +1,18 @@
+# Link checker configuration: https://lychee.cli.rs/guides/config/
+# Run locally after building the docs: see docs/contributing/docs.md
+
+no_progress = true
+max_retries = 3
+# GitHub may rate-limit unauthenticated requests
+accept = ["200..=299", "429"]
+
+exclude_path = [
+  # sphinx-notfound-page links use Read the Docs' absolute /en/latest/ prefix
+  "build/404.html",
+]
+
+exclude = [
+  # Furo's "view source" links for pages AutoAPI generates at build time.
+  # Matches both the GitHub URL and the file:// URL it's remapped to in CI.
+  '/docs/_api/.*\.rst',
+]
