@@ -11,9 +11,11 @@ on:
     - README.md
     - lychee.toml
     - noxfile.py
+    - pyproject.toml
     - requirements/pylock.docs.toml
     - .readthedocs.yaml
     - .github/workflows/docs.yml
+    - .github/actions/install-tools/action.yml
   push:
     branches:
     - 'main'
@@ -23,9 +25,11 @@ on:
     - README.md
     - lychee.toml
     - noxfile.py
+    - pyproject.toml
     - requirements/pylock.docs.toml
     - .readthedocs.yaml
     - .github/workflows/docs.yml
+    - .github/actions/install-tools/action.yml
   schedule:
   # Catch link rot even when nothing changes
   - cron: "40 7 * * 1"
