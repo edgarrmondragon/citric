@@ -1,0 +1,5 @@
+kind: Typing
+body: Added the `defaultvalue` key to `citric.types.QuestionProperties`, and the `expires`, `session_token`, `effective_global_permissions` and `roles` keys to `citric.types.UserDetails`, and the `uid`, `delete_p`, `import_p` and `export_p` keys to `citric.types.Permission`. Widened `QuestionProperties` and `UserDetails` values that LimeSurvey can return as a placeholder string or `null`, and typed `UserDetails.user_status` as `Literal[0, 1]`, which is what LimeSurvey returns
+time: 2026-12-16T23:00:00.000000+00:00
+custom:
+    Issue: "1945"

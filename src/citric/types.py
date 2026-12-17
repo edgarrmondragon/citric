@@ -81,6 +81,7 @@ __all__ = [
     "SurveySummary",
     "SurveyUserActivationSettings",
     "UserDetails",
+    "UserRole",
 ]
 
 Result: TypeAlias = Any
@@ -487,15 +488,19 @@ class QuestionProperties(TypedDict, total=False):
     same_script: int
     """The question same script."""
 
-    available_answers: dict[str, Any] | list[Any]
+    available_answers: dict[str, Any] | list[Any] | Literal["No available answers"]
     """The available answers, keyed by answer code.
+
+    ``"No available answers"`` if the question has no subquestions.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
     """
 
-    answeroptions: dict[str, Any] | list[Any]
+    answeroptions: dict[str, Any] | list[Any] | Literal["No available answer options"]
     """The answer options, keyed by answer code.
+
+    ``"No available answer options"`` if the question has no answer options.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
@@ -507,10 +512,13 @@ class QuestionProperties(TypedDict, total=False):
     default_values: Any
     """The default values."""
 
-    attributes: dict[str, Any]
+    defaultvalue: str | None
+    """The default value for the requested language."""
+
+    attributes: dict[str, Any] | Literal["No available attributes"]
     """The question attributes."""
 
-    attributes_lang: dict[str, Any]
+    attributes_lang: dict[str, Any] | Literal["No available attributes"]
     """The question attributes language."""
 
 
@@ -599,13 +607,13 @@ class QuotaListElement(TypedDict):
     """The quota name."""
 
     action: int
-    """The quota limit."""
+    """The quota action."""
 
     limit: int
-    """Whether the quota is active."""
+    """The quota limit."""
 
     active: int
-    """The quota action."""
+    """Whether the quota is active."""
 
     autoload_url: int
     """Whether the quota autoload URL is active."""
@@ -1046,6 +1054,9 @@ class Permission(TypedDict, total=False):
     entity_id: int
     """The permission entity ID."""
 
+    uid: int
+    """The ID of the user the permission belongs to."""
+
     permission: str
     """The permission."""
 
@@ -1057,6 +1068,28 @@ class Permission(TypedDict, total=False):
 
     update_p: int
     """Whether the permission can update."""
+
+    delete_p: int
+    """Whether the permission can delete."""
+
+    import_p: int
+    """Whether the permission can import."""
+
+    export_p: int
+    """Whether the permission can export."""
+
+
+class UserRole(TypedDict):
+    """A role assigned to a user."""
+
+    role_id: int
+    """The role ID."""
+
+    name: str
+    """The role name."""
+
+    description: str
+    """The role description."""
 
 
 class UserDetails(TypedDict, total=False):
@@ -1074,13 +1107,13 @@ class UserDetails(TypedDict, total=False):
     parent_id: int
     """The user parent ID."""
 
-    lang: str
+    lang: str | None
     """The user preferred language."""
 
-    email: str
+    email: str | None
     """The user email."""
 
-    htmleditormode: str
+    htmleditormode: str | None
     """The user preferred HTML editor mode."""
 
     templateeditormode: str
@@ -1092,29 +1125,44 @@ class UserDetails(TypedDict, total=False):
     dateformat: int
     """The user date format."""
 
-    created: str
+    created: str | None
     """The user creation date."""
 
-    modified: str
+    modified: str | None
     """The user modification date."""
 
-    validation_key: str
+    validation_key: str | None
     """The user validation key."""
 
-    validation_key_expiration: str
+    validation_key_expiration: str | None
     """The user validation key expiration."""
 
-    last_forgot_email_password: str
+    last_forgot_email_password: str | None
     """The user last forgot email password."""
 
     permissions: list[Permission]
     """The user permissions."""
 
-    last_login: str
+    last_login: str | None
     """The user last login."""
 
-    user_status: enums.UserStatus
-    """The user status."""
+    user_status: Literal[0, 1]
+    """The user status. See :class:`citric.enums.UserStatus`."""
+
+    expires: str | None
+    """The user expiration date."""
+
+    session_token: str | None
+    """The user session token."""
+
+    effective_global_permissions: dict[str, dict[str, bool]]
+    """The effective global permissions of the user, including those granted by roles.
+
+    Maps each permission name to a mapping of action to whether it's allowed.
+    """
+
+    roles: list[UserRole]
+    """The roles assigned to the user."""
 
 
 class QuestionReference(TypedDict):
