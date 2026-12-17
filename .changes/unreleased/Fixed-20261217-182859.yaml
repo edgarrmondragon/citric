@@ -1,0 +1,5 @@
+kind: Fixed
+body: Answer options without a `sort_order` now keep their position in `Question.answer_options` when exported with `Question.to_lsq`, instead of being sorted by code by LimeSurvey
+time: 2026-12-17T18:28:59.000000+00:00
+custom:
+    Issue: "1949"
