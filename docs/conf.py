@@ -186,6 +186,29 @@ redirects = {
 }
 
 
+# Keys that newer LimeSurvey versions no longer return. They are kept in the types
+# for older servers, but not documented.
+REMOVED_MEMBERS = {
+    # LimeSurvey 7.15.0 only returns the public owner fields in survey details
+    # TODO(edgarrmondragon): Remove these entries along with the fields in
+    # citric.types.RESTSurveyOwner
+    # https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248
+    f"citric.types.RESTSurveyOwner.{key}"
+    for key in (
+        "parentId",
+        "lang",
+        "htmlEditorMode",
+        "templateEditorMode",
+        "questionSelectorMode",
+        "dateFormat",
+        "lastLogin",
+        "created",
+        "modified",
+        "userStatus",
+    )
+}
+
+
 # ruff: disable[unused-function-argument]
 def skip_member_filter(
     app: Sphinx,
@@ -209,7 +232,7 @@ def skip_member_filter(
     Returns:
         Whether to skip the member.
     """
-    if name in {"citric.client", "citric.rest"}:
+    if name in {"citric.client", "citric.rest"} or name in REMOVED_MEMBERS:
         skip = True
     return skip
 

@@ -1476,22 +1476,32 @@ class RESTSurveyGroup(TypedDict):
 
 
 class RESTSurveyOwner(TypedDict):
-    """Survey owner, as returned by the REST API."""
+    """Survey owner, as returned by the REST API.
+
+    Since LimeSurvey 7.15.0, survey details only include the owner's ``uid``,
+    ``name``, ``fullName`` and ``email``. Older versions return more keys. See
+    `TransformerOutputSurveyDetail.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248>`_.
+    """
 
     uid: int
     name: str
     fullName: str
-    parentId: int
-    lang: str
     email: str
-    htmlEditorMode: str
-    templateEditorMode: str
-    questionSelectorMode: str
-    dateFormat: int
-    lastLogin: str | None
-    created: str | None
-    modified: str | None
-    userStatus: int
+
+    # TODO(edgarrmondragon): Remove these fields, they will no longer be returned by
+    # the API in the future
+    # https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248
+    parentId: NotRequired[int]
+    lang: NotRequired[str]
+    htmlEditorMode: NotRequired[str]
+    templateEditorMode: NotRequired[str]
+    questionSelectorMode: NotRequired[str]
+    dateFormat: NotRequired[int]
+    lastLogin: NotRequired[str | None]
+    created: NotRequired[str | None]
+    modified: NotRequired[str | None]
+    userStatus: NotRequired[int]
 
 
 class RESTShowGroupInfo(TypedDict):
@@ -1902,6 +1912,18 @@ class RESTStatisticsOverviewData(TypedDict):
 
     responses: list[dict[str, Any]]
     """The latest responses, with their answers."""
+
+    surveyQuestions: NotRequired[dict[str, Any] | list[Any]]
+    """Metadata of the question columns of the latest responses, by field name.
+
+    Empty if the user may not read the responses. An empty PHP array is serialized
+    as a JSON list. See
+    `StatisticsOverview.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/StatisticsOverview.php#L95-L110>`_.
+
+    .. version-added:: 3.1.0
+    .. minlimesurveyattribute:: 7.15.0
+    """
 
 
 class RESTStatisticsOverviewResponse(TypedDict):
