@@ -39,12 +39,17 @@ from citric.objects import Participant
 from citric.transport.urllib3 import Urllib3Transport
 from citric.types import (
     CPDBParticipantImportResult,
+    GroupProperties,
     LanguageProperties,
     PartialLanguageProperties,
     QuestionProperties,
+    QuotaListElement,
+    QuotaProperties,
     ResponseData,
     SurveyListElement,
     SurveyProperties,
+    SurveySummary,
+    UserDetails,
 )
 
 if sys.version_info >= (3, 12):
@@ -272,7 +277,7 @@ def test_survey(
     assert survey_props["datestamp"] == "Y"
 
     surveys = check_type(client.list_surveys(), list[SurveyListElement])
-    matched = next(s for s in surveys if int(s["sid"]) == survey_id)
+    matched = next(s for s in surveys if s["sid"] == survey_id)
     assert matched["surveyls_title"] == NEW_SURVEY_NAME
 
     with subtests.test(msg="survey group ID"):
@@ -332,19 +337,25 @@ def test_group(client: citric.Client, server_version: semver.Version):
     )
 
     # Get group properties
-    group_props = client.get_group_properties(imported_group)
-    assert int(group_props["gid"]) == imported_group
-    assert int(group_props["sid"]) == survey_id
+    group_props = check_type(
+        client.get_group_properties(imported_group),
+        GroupProperties,
+    )
+    assert group_props["gid"] == imported_group
+    assert group_props["sid"] == survey_id
     assert group_props["group_name"] == "First Group"
     assert group_props["description"] == "<p>A new group</p>"
-    assert int(group_props["group_order"]) == 1
+    assert group_props["group_order"] == 1
 
-    group_props = client.get_group_properties(created_group)
-    assert int(group_props["gid"]) == created_group
-    assert int(group_props["sid"]) == survey_id
+    group_props = check_type(
+        client.get_group_properties(created_group),
+        GroupProperties,
+    )
+    assert group_props["gid"] == created_group
+    assert group_props["sid"] == survey_id
     assert group_props["group_name"] == "Second Group"
     assert group_props["description"] == "A new group"
-    assert int(group_props["group_order"]) == 2
+    assert group_props["group_order"] == 2
 
     questions = sorted(
         client.list_questions(survey_id, imported_group),
@@ -358,8 +369,11 @@ def test_group(client: citric.Client, server_version: semver.Version):
     response = client.set_group_properties(created_group, group_order=1)
     assert response == {"group_order": True}
 
-    new_props = client.get_group_properties(created_group, settings=["group_order"])
-    assert int(new_props["group_order"]) == 1
+    new_props = check_type(
+        client.get_group_properties(created_group, settings=["group_order"]),
+        GroupProperties,
+    )
+    assert new_props["group_order"] == 1
 
     with assert_status_error(
         "Error: Invalid group ID",
@@ -421,7 +435,10 @@ def test_question(
 
     # Get question properties
     l10n_en = "en"
-    props = client.get_question_properties(question_id, language=l10n_en)
+    props = check_type(
+        client.get_question_properties(question_id, language=l10n_en),
+        QuestionProperties,
+    )
 
     # test language-specific question properties
     assert question_with_free_text.l10ns[l10n_en].question == props["question"]
@@ -437,9 +454,9 @@ def test_question(
         "language": l10n_en,
     }
 
-    assert int(props["gid"]) == group_id
-    assert int(props["qid"]) == question_id
-    assert int(props["sid"]) == survey_id
+    assert props["gid"] == group_id
+    assert props["qid"] == question_id
+    assert props["sid"] == survey_id
     assert props["type"] == enums.QuestionType.LONG_FREE_TEXT
     assert props["title"] == question_with_free_text.title
     assert props["mandatory"] == "N"
@@ -647,18 +664,18 @@ def test_quota(
     )
 
     # List quotas
-    quotas = client.list_quotas(survey_id)
+    quotas = check_type(client.list_quotas(survey_id), list[QuotaListElement])
     assert len(quotas) == 1
-    assert int(quotas[0]["id"]) == quota_id
+    assert quotas[0]["id"] == quota_id
 
     # Get quota properties
     client.activate_survey(survey_id)
-    props = client.get_quota_properties(quota_id)
-    assert int(props["id"]) == quota_id
+    props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+    assert props["id"] == quota_id
     assert props["name"] == "Test Quota"
-    assert int(props["qlimit"]) == 100
-    assert int(props["active"]) == 1
-    assert int(props["action"]) == enums.QuotaAction.TERMINATE.integer_value
+    assert props["qlimit"] == 100
+    assert props["active"] == 1
+    assert props["action"] == enums.QuotaAction.TERMINATE.integer_value
 
     # Language-specific quota properties
     with subtests.test(msg="language-specific quota properties"):
@@ -667,8 +684,8 @@ def test_quota(
         assert props["quotals_urldescrip"] == "Learn more"
 
     with subtests.test(msg="completeCount"):
-        props = client.get_quota_properties(quota_id)
-        assert int(props["completeCount"]) == 0
+        props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+        assert props["completeCount"] == 0
 
     # Set quota properties
     response = client.set_quota_properties(quota_id, qlimit=150)
@@ -700,8 +717,8 @@ def test_quota(
 def test_add_quota(client: citric.Client, survey_id: int, action: enums.QuotaAction):
     """Test adding a quota."""
     quota_id = client.add_quota(survey_id, "Test Quota", 100, action=action)
-    props = client.get_quota_properties(quota_id)
-    assert int(props["action"]) == action.integer_value
+    props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+    assert props["action"] == action.integer_value
 
 
 @pytest.mark.integration_test
@@ -1178,9 +1195,8 @@ def test_summary(
             participant_data=participants,
             create_tokens=False,
         )
-        summary = client.get_summary(survey_id)
-        assert summary is not None
-        assert int(summary["token_count"]) == 2
+        summary = check_type(client.get_summary(survey_id), SurveySummary)
+        assert summary["token_count"] == 2
         assert "completed_responses" not in summary
         assert client.get_summary_stat(survey_id, "token_count") == 2
 
@@ -1194,10 +1210,9 @@ def test_summary(
     with subtests.test(msg="With responses"):
         client.activate_survey(survey_id)
         client.add_responses(survey_id, responses)
-        summary = client.get_summary(survey_id)
-        assert summary is not None
-        assert int(summary["completed_responses"]) == 3
-        assert int(summary["incomplete_responses"]) == 0
+        summary = check_type(client.get_summary(survey_id), SurveySummary)
+        assert summary["completed_responses"] == 3
+        assert summary["incomplete_responses"] == 0
         assert client.get_summary_stat(survey_id, "completed_responses") == 3
 
 
@@ -1543,13 +1558,16 @@ def test_users(
     all_users = client.list_users()
     assert len(all_users) == 1
 
-    user_username = client.list_users(username=integration_username)
+    user_username = check_type(
+        client.list_users(username=integration_username),
+        list[UserDetails],
+    )
     assert len(user_username) == 1
-    assert int(user_username[0]["uid"]) == 1
+    assert user_username[0]["uid"] == 1
 
-    user_id = client.list_users(user_id=1)
+    user_id = check_type(client.list_users(user_id=1), list[UserDetails])
     assert len(user_id) == 1
-    assert int(user_id[0]["uid"]) == 1
+    assert user_id[0]["uid"] == 1
 
     with assert_status_error(
         "Invalid username",
