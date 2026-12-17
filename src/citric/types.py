@@ -728,7 +728,7 @@ class SurveyProperties(TypedDict, total=False):
     code: str | None
     """The survey code, an internal title of up to 128 characters.
 
-    .. version-added:: NEXT_VERSION
+    .. version-added:: 3.1.0
     .. minlimesurveyattribute:: 7.13.0
     """
 
@@ -1530,7 +1530,7 @@ class RESTSurveyDetail(TypedDict):
     code: NotRequired[str | None]
     """The survey code, an internal title of up to 128 characters.
 
-    .. version-added:: NEXT_VERSION
+    .. version-added:: 3.1.0
     .. minlimesurveyattribute:: 7.13.0
     """
 
@@ -1621,7 +1621,7 @@ class RESTSurveyDetail(TypedDict):
     for example ``1-0``. Changing a question to a type with the same layout keeps its
     answer options.
 
-    .. version-added:: NEXT_VERSION
+    .. version-added:: 3.1.0
     .. minlimesurveyattribute:: 7.12.0
     """
 
@@ -1698,7 +1698,7 @@ class RESTSurveyResponsesMeta(TypedDict):
     sortableColumns: NotRequired[list[str]]
     """Keys of the response columns that the responses can be sorted by.
 
-    .. version-added:: NEXT_VERSION
+    .. version-added:: 3.1.0
     .. minlimesurveyattribute:: 7.12.0
     """
 
