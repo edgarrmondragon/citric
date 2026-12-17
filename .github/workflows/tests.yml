@@ -89,9 +89,6 @@ jobs:
         - python-version: ["3.15"]
           os: windows-2025
 
-        - python-version: ["3.15"]
-          os: macos-26
-
     steps:
     - name: Check out the repository
       uses: actions/checkout@v7.0.1
