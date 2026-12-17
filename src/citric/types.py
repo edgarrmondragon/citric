@@ -1054,6 +1054,9 @@ class Permission(TypedDict, total=False):
     entity_id: int
     """The permission entity ID."""
 
+    uid: int
+    """The ID of the user the permission belongs to."""
+
     permission: str
     """The permission."""
 
@@ -1065,6 +1068,15 @@ class Permission(TypedDict, total=False):
 
     update_p: int
     """Whether the permission can update."""
+
+    delete_p: int
+    """Whether the permission can delete."""
+
+    import_p: int
+    """Whether the permission can import."""
+
+    export_p: int
+    """Whether the permission can export."""
 
 
 class UserRole(TypedDict):
