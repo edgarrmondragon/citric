@@ -1479,7 +1479,7 @@ class RESTSurveyOwner(TypedDict):
     """Survey owner, as returned by the REST API.
 
     Since LimeSurvey 7.15.0, survey details only include the owner's ``uid``,
-    ``name``, ``fullName`` and ``email``, so the other keys are not required. See
+    ``name``, ``fullName`` and ``email``. Older versions return more keys. See
     `TransformerOutputSurveyDetail.php
     <https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248>`_.
     """
