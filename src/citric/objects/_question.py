@@ -89,11 +89,17 @@ class AnswerOption:
     """A single answer option for a list or dropdown question.
 
     .. versionadded:: 2.1.0
+
+    .. versionchanged:: NEXT_VERSION
+        ``sort_order`` defaults to the position of the option in
+        ``Question.answer_options``, instead of 0.
     """
 
     code: str
     l10ns: dict[str, str]
-    sort_order: int = 0
+    sort_order: int | None = None
+    """Defaults to the position in the question's list of answer options"""
+
     assessment_value: int = 0
     scale_id: int = 0
 
@@ -210,11 +216,13 @@ class Question:
 
         l10n_id = 1
         for aid, option in enumerate(self.answer_options, start=1):
+            # LimeSurvey sorts options with the same order by code
+            sort_order = aid if option.sort_order is None else option.sort_order
             row = ET.SubElement(answers_rows, "row")
             _add_val(row, "aid", str(aid))
             _add_val(row, "qid", "1")
             _add_val(row, "code", option.code)
-            _add_val(row, "sortorder", str(option.sort_order))
+            _add_val(row, "sortorder", str(sort_order))
             _add_val(row, "assessment_value", str(option.assessment_value))
             _add_val(row, "scale_id", str(option.scale_id))
             for lang, answer_text in option.l10ns.items():
