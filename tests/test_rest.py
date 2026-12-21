@@ -519,7 +519,7 @@ def test_get_survey_responses_overloads(
     )
 
     def get_page(
-        unnest_files: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+        unnest_files: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
     ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage:
         return rest_client.get_survey_responses(12345, unnest_files=unnest_files)
 

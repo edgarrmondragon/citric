@@ -352,7 +352,7 @@ def main() -> None:
     try:
         print(render(base, target))  # ruff: ignore[print]
     except urllib.error.HTTPError as e:
-        logger.error("GitHub request failed: %s %s (%s)", e.code, e.reason, e.url)  # ruff: ignore[error-instead-of-exception]
+        logger.error("GitHub request failed: %s %s (%s)", e.code, e.reason, e.url)  # ruff: ignore[logging-error-instead-of-exception]
         raise SystemExit(1) from e
 
 

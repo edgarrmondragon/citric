@@ -34,7 +34,7 @@ repos:
           - pyjson5==2.0.1
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff-check
       - id: ruff-format

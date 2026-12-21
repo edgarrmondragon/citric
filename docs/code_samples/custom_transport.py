@@ -2,7 +2,7 @@
 
 """Example of a minimal custom HTTP transport built on the standard library."""
 
-# ruff: file-ignore[any-type, docstring-missing-returns, no-self-use]
+# ruff: file-ignore[any-type, missing-docstring-returns-section, unused-self]
 
 from __future__ import annotations
 

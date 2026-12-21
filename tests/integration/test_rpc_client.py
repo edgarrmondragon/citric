@@ -1278,7 +1278,7 @@ def test_response_files(  # ruff: ignore[too-many-locals]
     faker: Faker,
     server_version: semver.VersionInfo,
     subtests: pytest.Subtests,
-    by_response_id: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+    by_response_id: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
 ) -> None:
     """Test response files."""
     token = "T00000"

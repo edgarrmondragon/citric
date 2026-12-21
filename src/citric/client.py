@@ -179,7 +179,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         self.__server_version = None
         self.session.close()
 
-    def _get_rpc_session(  # ruff: ignore[no-self-use]
+    def _get_rpc_session(  # ruff: ignore[unused-self]
         self,
         *,
         url: str,
@@ -767,7 +767,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return self.session.delete_survey(survey_id)
 
-    def export_responses(  # ruff: ignore[too-many-arguments]
+    def export_responses(  # ruff: ignore[too-many-parameters]
         self,
         survey_id: int,
         *,
@@ -924,7 +924,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         return dict_responses["responses"]
 
-    def save_responses(  # ruff: ignore[too-many-arguments]
+    def save_responses(  # ruff: ignore[too-many-parameters]
         self,
         filename: PathLike[str],
         survey_id: int,

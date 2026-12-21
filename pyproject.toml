@@ -111,10 +111,9 @@ typing = [
 
 [tool.uv]
 required-version = ">=0.13.1"
-preview = true
 
 [tool.ruff]
-required-version = ">=0.16"
+required-version = ">=0.17.8"
 line-length = 88
 src = [
   "docs",
@@ -210,16 +209,16 @@ per-file-ignores."src/citric/types.py" = [
 per-file-ignores."tests/*" = [
   "assert",
   "complex-structure",
-  "docstring-missing-returns",
-  "docstring-missing-yields",
-  "hardcoded-password-func-arg",
+  "hardcoded-password-argument",
   "hardcoded-password-string",
   "magic-value-comparison",
-  "missing-return-type-undocumented-public-function",
-  "no-self-use",
+  "missing-docstring-returns-section",
+  "missing-docstring-yields-section",
+  "missing-return-annotation-for-public-function",
   "private-member-access",
-  "unused-function-argument",
-  "unused-method-argument",
+  "unused-function-parameter",
+  "unused-method-parameter",
+  "unused-self",
 ]
 unfixable = [
   "ERA", # Don't remove commented out code

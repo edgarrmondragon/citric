@@ -209,13 +209,13 @@ REMOVED_MEMBERS = {
 }
 
 
-# ruff: disable[unused-function-argument]
+# ruff: disable[unused-function-parameter]
 def skip_member_filter(
     app: Sphinx,
     what: str,
     name: str,
     obj: Any,  # ruff: ignore[any-type]
-    skip: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+    skip: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
     options: Any,  # ruff: ignore[any-type]
 ) -> bool | None:
     """Filter autoapi members.
@@ -237,7 +237,7 @@ def skip_member_filter(
     return skip
 
 
-# ruff: enable[unused-function-argument]
+# ruff: enable[unused-function-parameter]
 
 
 def setup(sphinx: Sphinx) -> None:
