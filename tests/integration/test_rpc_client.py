@@ -1008,6 +1008,46 @@ def responses() -> list[dict]:
 
 
 @pytest.mark.integration_test
+def test_responses_column_names(client: citric.Client, survey_id: int):
+    """Test adding and updating responses using column names."""
+    client.activate_survey(survey_id)
+    client.set_survey_properties(survey_id, alloweditaftercompletion="Y")
+    column = next(
+        name
+        for name, field in client.get_fieldmap(survey_id).items()
+        if field.get("title") == "G01Q01"
+    )
+
+    with patch.object(client, "list_questions") as mock_list_questions:
+        first = client.add_response(
+            survey_id, {column: "One"}, map_question_codes=False
+        )
+        second, third = client.add_responses(
+            survey_id,
+            [{column: "Two"}, {column: "Three"}],
+            map_question_codes=False,
+        )
+        assert client.update_response(
+            survey_id,
+            {"id": first, column: "New one"},
+            map_question_codes=False,
+        )
+        assert client.update_responses(
+            survey_id,
+            [{"id": second, column: "New two"}],
+            map_question_codes=False,
+        ) == [True]
+        mock_list_questions.assert_not_called()
+
+    exported = json.loads(client.export_responses(survey_id))["responses"]
+    assert {int(r["id"]): r["G01Q01"] for r in exported} == {
+        first: "New one",
+        second: "New two",
+        third: "Three",
+    }
+
+
+@pytest.mark.integration_test
 def test_responses(  # ruff:ignore[too-many-statements]
     client: citric.Client,
     server_version: semver.VersionInfo,
