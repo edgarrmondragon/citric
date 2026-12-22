@@ -617,6 +617,32 @@ def test_import_question_answer_options(
 
 
 @pytest.mark.integration_test
+def test_import_question_answer_options_default_order(
+    client: citric.Client,
+    survey_id: int,
+):
+    """Test that answer options without a sort order keep the order of the list."""
+    group_id = client.add_group(survey_id, "Answer Options Order Test Group")
+
+    # Not in alphabetical order, which is how LimeSurvey breaks ties
+    codes = ["R", "G", "B"]
+    q = citric.objects.Question(
+        title="ORDER",
+        type=enums.QuestionType.RADIO_BUTTONS_LIST,
+        l10ns={"en": citric.objects.QuestionL10n(question="Pick a colour")},
+        answer_options=[
+            citric.objects.AnswerOption(code=code, l10ns={"en": code}) for code in codes
+        ],
+    )
+
+    question_id = client.import_question(q.to_lsq(), survey_id, group_id)
+    props = client.get_question_properties(question_id, settings=["answeroptions"])
+    options = props["answeroptions"]
+    assert isinstance(options, dict)
+    assert sorted(options, key=lambda code: options[code]["order"]) == codes
+
+
+@pytest.mark.integration_test
 def test_import_question_with_attributes(
     client: citric.Client,
     survey_id: int,

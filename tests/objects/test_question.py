@@ -274,3 +274,20 @@ def test_answer_aid_sequential():
     l10n_rows = root.findall("answer_l10ns/rows/row")
     aids = [r.findtext("aid") for r in l10n_rows]
     assert aids == ["1", "2", "3"]
+
+
+def test_answer_sort_order_defaults_to_position():
+    """Test that options without a sort order keep the order of the list."""
+    q = Question(
+        title="Q1",
+        type=QuestionType.RADIO_BUTTONS_LIST,
+        l10ns={"en": QuestionL10n(question="Pick one")},
+        answer_options=[
+            AnswerOption(code="R", l10ns={"en": "Red"}),
+            AnswerOption(code="G", l10ns={"en": "Green"}),
+            AnswerOption(code="B", l10ns={"en": "Blue"}, sort_order=0),
+        ],
+    )
+    rows = _parse(q).findall("answers/rows/row")
+    sort_orders = {r.findtext("code"): r.findtext("sortorder") for r in rows}
+    assert sort_orders == {"R": "1", "G": "2", "B": "0"}
