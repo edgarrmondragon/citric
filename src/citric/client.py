@@ -464,6 +464,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Returns:
             Question mapping.
         """
+        # TODO(edgarrmondragon): Map subquestion codes correctly. They are only unique
+        # within their parent question, so they can overwrite each other here, and their
+        # column names also include the parent question (e.g. `Q12_S34`). Consider
+        # building the mapping from `get_fieldmap` instead.
+        # https://github.com/LimeSurvey/LimeSurvey/blob/7086c4d5c774f365531661584e228e2b1af508ad/application/helpers/common_helper.php#L2085
         return {q["title"]: q for q in self.list_questions(survey_id)}
 
     def _fieldname_from_question(self, question: types.QuestionsListElement) -> str:
