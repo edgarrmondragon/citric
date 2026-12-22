@@ -339,3 +339,71 @@ def test_session_is_closed_if_transport_close_fails():
 
     assert session.closed
     assert session.key is None
+
+
+class _ResponsesTransport(_RecordingTransport):
+    @override
+    def request(
+        self,
+        *args: Any,
+        data: str | bytes | Iterable[bytes] | None = None,
+        **kwargs: Any,
+    ) -> _Response:
+        response = super().request(*args, data=data, **kwargs)
+        match self.methods[-1]:
+            case "get_site_settings":
+                response.data["result"] = "7.15.0"
+            case "list_questions":
+                # The code of this question looks like the column of another one
+                response.data["result"] = [
+                    {"sid": 1, "gid": 2, "qid": 34, "title": "Q12"},
+                ]
+            case "add_response":
+                response.data["result"] = "1"
+            case "update_response":
+                response.data["result"] = True
+        return response
+
+
+@pytest.mark.parametrize(
+    ("method", "rpc_method", "many"),
+    [
+        pytest.param("add_response", "add_response", False, id="add_response"),
+        pytest.param("add_responses", "add_response", True, id="add_responses"),
+        pytest.param("update_response", "update_response", False, id="update_response"),
+        pytest.param(
+            "update_responses", "update_response", True, id="update_responses"
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("kwargs", "requests_questions", "column"),
+    [
+        pytest.param({}, True, "Q34", id="default"),
+        pytest.param({"map_question_codes": True}, True, "Q34", id="codes"),
+        pytest.param({"map_question_codes": False}, False, "Q12", id="columns"),
+    ],
+)
+def test_map_question_codes(
+    *,
+    method: str,
+    rpc_method: str,
+    many: bool,
+    kwargs: dict[str, bool],
+    requests_questions: bool,
+    column: str,
+):
+    """Column names are sent as they are, without requesting the questions."""
+    transport = _ResponsesTransport()
+    response = {"id": 1, "Q12": "A"}
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        getattr(client, method)(1, [response, response] if many else response, **kwargs)
+
+    calls = [
+        params
+        for name, params in zip(transport.methods, transport.params, strict=True)
+        if name == rpc_method
+    ]
+    assert calls == [[SESSION_KEY, 1, {"id": 1, column: "A"}]] * (2 if many else 1)
+    assert transport.methods.count("list_questions") == int(requests_questions)
+    assert transport.methods.count("get_site_settings") == int(requests_questions)

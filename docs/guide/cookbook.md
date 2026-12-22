@@ -131,6 +131,22 @@ By default, this client uses the internal database for authentication but
 
 Common plugins are `Authdb` (default), `AuthLDAP` and `Authwebserver`.
 
+## Add responses without requesting the survey questions every time
+
+By default, {meth}`~citric.Client.add_response` and the other methods that add or
+update responses request the questions of the survey, to convert question codes like
+`G01Q01` to the column names that LimeSurvey expects. If you already have the column
+names, pass `map_question_codes=False` to skip that request:
+
+```{literalinclude} ../code_samples/responses_column_names.py
+:start-after: start example
+:end-before: end example
+```
+
+The format of the column names depends on the LimeSurvey version: `Q<QID>` in
+LimeSurvey 7 and later, and `<SID>X<GID>X<QID>` in earlier versions. Subquestions have
+their own columns, so use {meth}`~citric.Client.get_fieldmap` to find them.
+
 ## Upload files and use them to update a response
 
 ```{literalinclude} ../code_samples/uploaded_to_response.py
