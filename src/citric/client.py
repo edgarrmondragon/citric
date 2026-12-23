@@ -33,7 +33,7 @@ from citric.transport._default import _transport_or_default
 from citric.transport.protocol import HTTPTransport  # ruff: ignore[typing-only-first-party-import]
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterable, Mapping, Sequence
+    from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
     from os import PathLike
     from types import TracebackType
     from typing import Self, Unpack
@@ -464,6 +464,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Returns:
             Question mapping.
         """
+        # TODO(edgarrmondragon): Map subquestion codes correctly. They are only unique
+        # within their parent question, so they can overwrite each other here, and their
+        # column names also include the parent question (e.g. `Q12_S34`). Consider
+        # building the mapping from `get_fieldmap` instead.
+        # https://github.com/LimeSurvey/LimeSurvey/blob/7086c4d5c774f365531661584e228e2b1af508ad/application/helpers/common_helper.php#L2085
         return {q["title"]: q for q in self.list_questions(survey_id)}
 
     def _fieldname_from_question(self, question: types.QuestionsListElement) -> str:
@@ -500,6 +505,32 @@ class Client:  # ruff: ignore[too-many-public-methods]
             for key, value in response_data.items()
         }
 
+    def _prepare_responses(
+        self,
+        survey_id: int,
+        responses: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool,
+    ) -> Iterator[dict[str, Any]]:
+        """Convert responses to the format LimeSurvey expects.
+
+        Args:
+            survey_id: Survey the responses belong to.
+            responses: Iterable of survey responses.
+            map_question_codes: Whether to convert question codes to column names. No
+                requests are made if ``False``.
+
+        Yields:
+            Responses with column names as keys.
+        """
+        if not map_question_codes:
+            yield from map(dict, responses)
+            return
+
+        questions = self._get_question_mapping(survey_id)
+        for response_data in responses:
+            yield self._map_response_keys(response_data, questions)
+
     def add_group(self, survey_id: int, title: str, description: str = "") -> int:
         """Add a new empty question group to a survey.
 
@@ -534,48 +565,79 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return int(self.session.add_response(survey_id, response_data))
 
-    def add_response(self, survey_id: int, response_data: Mapping[str, Any]) -> int:
+    def add_response(
+        self,
+        survey_id: int,
+        response_data: Mapping[str, Any],
+        *,
+        map_question_codes: bool = True,
+    ) -> int:
         """Add a single response to a survey.
 
         Args:
             survey_id: Survey to add the response to.
             response_data: Single response as a mapping.
+            map_question_codes: Whether to convert question codes in the response keys
+                to column names, which requires requesting the survey's questions. Set
+                to ``False`` if the keys are already column names, as returned by
+                :meth:`get_fieldmap`, to skip that request.
 
         Returns:
             ID of the new response.
 
         .. versionadded:: 0.0.1
+
+        .. versionadded:: 3.2.0
+           The ``map_question_codes`` parameter.
         """
-        # Transform question codes to the format LimeSurvey expects
-        questions = self._get_question_mapping(survey_id)
-        data = self._map_response_keys(response_data, questions)
+        (data,) = self._prepare_responses(
+            survey_id,
+            [response_data],
+            map_question_codes=map_question_codes,
+        )
         return self._add_response(survey_id, data)
 
     def add_responses(
         self,
         survey_id: int,
         responses: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool = True,
     ) -> list[int]:
         """Add multiple responses to a survey.
 
         Args:
             survey_id: Survey to add the response to.
             responses: Iterable of survey responses.
+            map_question_codes: Whether to convert question codes in the response keys
+                to column names, which requires requesting the survey's questions. Set
+                to ``False`` if the keys are already column names, as returned by
+                :meth:`get_fieldmap`, to skip that request.
 
         Returns:
             IDs of the new responses.
 
         .. versionadded:: 0.0.1
-        """
-        ids = []
-        questions = self._get_question_mapping(survey_id)
-        for response in responses:
-            data = self._map_response_keys(response, questions)
-            response_id = self._add_response(survey_id, data)
-            ids.append(response_id)
-        return ids
 
-    def update_response(self, survey_id: int, response_data: dict[str, Any]) -> bool:
+        .. versionadded:: 3.2.0
+           The ``map_question_codes`` parameter.
+        """
+        return [
+            self._add_response(survey_id, data)
+            for data in self._prepare_responses(
+                survey_id,
+                responses,
+                map_question_codes=map_question_codes,
+            )
+        ]
+
+    def update_response(
+        self,
+        survey_id: int,
+        response_data: dict[str, Any],
+        *,
+        map_question_codes: bool = True,
+    ) -> bool:
         """Update a response.
 
         Calls :rpc_method:`update_response`.
@@ -583,35 +645,58 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to update the response in.
             response_data: Response data to update.
+            map_question_codes: Whether to convert question codes in the response keys
+                to column names, which requires requesting the survey's questions. Set
+                to ``False`` if the keys are already column names, as returned by
+                :meth:`get_fieldmap`, to skip that request.
 
         Returns:
             True if the response was updated, False otherwise.
 
         .. versionadded:: 0.2.0
+
+        .. versionadded:: 3.2.0
+           The ``map_question_codes`` parameter.
         """
-        questions = self._get_question_mapping(survey_id)
-        data = self._map_response_keys(response_data, questions)
+        (data,) = self._prepare_responses(
+            survey_id,
+            [response_data],
+            map_question_codes=map_question_codes,
+        )
         return self.session.update_response(survey_id, data)
 
     def update_responses(
-        self, survey_id: int, responses_data: Iterable[Mapping[str, Any]]
+        self,
+        survey_id: int,
+        responses_data: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool = True,
     ) -> list[bool | LimeSurveyStatusError]:
         """Update multiple responses.
 
         Args:
             survey_id: Survey to update the responses in.
             responses_data: Iterable of responses data to update.
+            map_question_codes: Whether to convert question codes in the response keys
+                to column names, which requires requesting the survey's questions. Set
+                to ``False`` if the keys are already column names, as returned by
+                :meth:`get_fieldmap`, to skip that request.
 
         Returns:
             A list of values being True if the response was updated, False
             otherwise, or a LimeSurveyStatusError if risen.
 
         .. versionadded:: 3.1.0
+
+        .. versionadded:: 3.2.0
+           The ``map_question_codes`` parameter.
         """
         results: list[bool | LimeSurveyStatusError] = []
-        questions = self._get_question_mapping(survey_id)
-        for response_data in responses_data:
-            data = self._map_response_keys(response_data, questions)
+        for data in self._prepare_responses(
+            survey_id,
+            responses_data,
+            map_question_codes=map_question_codes,
+        ):
             try:
                 result = self.session.update_response(survey_id, data)
             except LimeSurveyStatusError as err:
