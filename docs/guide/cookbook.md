@@ -131,12 +131,13 @@ By default, this client uses the internal database for authentication but
 
 Common plugins are `Authdb` (default), `AuthLDAP` and `Authwebserver`.
 
-## Add responses without requesting the survey questions every time
+## Add responses without requesting the survey fieldmap every time
 
 By default, {meth}`~citric.Client.add_response` and the other methods that add or
-update responses request the questions of the survey, to convert question codes like
-`G01Q01` to the column names that LimeSurvey expects. If you already have the column
-names, pass `map_question_codes=False` to skip that request:
+update responses request the fieldmap of the survey, to convert question codes like
+`G01Q01` to the column names that LimeSurvey expects. The codes are the same as in
+exported responses, so use `G01Q01[SQ001]` for the subquestion `SQ001` of `G01Q01`. If
+you already have the column names, pass `map_question_codes=False` to skip that request:
 
 ```{literalinclude} ../code_samples/responses_column_names.py
 :start-after: start example

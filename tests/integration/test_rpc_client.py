@@ -96,6 +96,18 @@ def assert_status_error(
     assert exc_info.value.error_code == effective_error_code
 
 
+def fieldname_from_question(
+    client: citric.Client,
+    question: QuestionsListElement,
+) -> str:
+    """Get the name of the column of a question without subquestions."""
+    return (
+        f"Q{question['qid']}"
+        if client.server_version.major >= 7
+        else f"{question['sid']}X{question['gid']}X{question['qid']}"
+    )
+
+
 @pytest.fixture
 def participants(faker: Faker) -> list[ParticipantData]:
     """Create participants for a survey."""
@@ -148,7 +160,7 @@ def test_fieldmap(client: citric.Client, survey_id: int, subtests: pytest.Subtes
         with subtests.test(msg="test field", field=key):
             assert key == value["fieldname"]
             assert (
-                key == client._fieldname_from_question(value)
+                key == fieldname_from_question(client, value)
                 or not value["qid"]
                 or "_" in key
             )
@@ -1018,7 +1030,7 @@ def test_responses_column_names(client: citric.Client, survey_id: int):
         if field.get("title") == "G01Q01"
     )
 
-    with patch.object(client, "list_questions") as mock_list_questions:
+    with patch.object(client, "get_fieldmap") as mock_get_fieldmap:
         first = client.add_response(
             survey_id, {column: "One"}, map_question_codes=False
         )
@@ -1037,7 +1049,7 @@ def test_responses_column_names(client: citric.Client, survey_id: int):
             [{"id": second, column: "New two"}],
             map_question_codes=False,
         ) == [True]
-        mock_list_questions.assert_not_called()
+        mock_get_fieldmap.assert_not_called()
 
     exported = json.loads(client.export_responses(survey_id))["responses"]
     assert {int(r["id"]): r["G01Q01"] for r in exported} == {
@@ -1045,6 +1057,47 @@ def test_responses_column_names(client: citric.Client, survey_id: int):
         second: "New two",
         third: "Three",
     }
+
+
+@pytest.mark.integration_test
+def test_responses_subquestion_codes(
+    client: citric.Client,
+    survey_with_question_answers: int,
+):
+    """Test adding and updating responses using subquestion codes."""
+    survey_id = survey_with_question_answers
+
+    # Request the fieldmap before adding a question, to check it's not outdated later
+    assert "SQ001" not in client._get_column_mapping(survey_id)
+
+    # A question can have the same code as the subquestions of other questions
+    group_id = client.list_groups(survey_id)[0]["gid"]
+    question = citric.objects.Question(
+        title="SQ001",
+        type=enums.QuestionType.LONG_FREE_TEXT,
+        l10ns={"en": citric.objects.QuestionL10n(question="Same code")},
+    )
+    client.import_question(question.to_lsq(), survey_id, group_id)
+
+    client.activate_survey(survey_id)
+    client.set_survey_properties(survey_id, alloweditaftercompletion="Y")
+
+    # Both `Q01` and `Q02` have a subquestion `SQ001`
+    answers = {
+        "SQ001": "Some text",
+        "Q01[SQ001]": "Y",
+        "Q01[SQ003]": "Y",
+        "Q02[SQ001]": "AO01",
+        "Q02[SQ002]": "AO02",
+    }
+    response_id = client.add_response(survey_id, answers)
+    (exported,) = json.loads(client.export_responses(survey_id))["responses"]
+    assert exported == IsPartialDict(answers)
+
+    changes = {"SQ001": "Other text", "Q02[SQ001]": "AO03"}
+    assert client.update_response(survey_id, {"id": response_id, **changes})
+    (exported,) = json.loads(client.export_responses(survey_id))["responses"]
+    assert exported == IsPartialDict({**answers, **changes})
 
 
 @pytest.mark.integration_test
@@ -1322,7 +1375,7 @@ def test_response_files(  # ruff: ignore[too-many-locals]
 ) -> None:
     """Test response files."""
     token = "T00000"
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
 
     # Upload two files
     with io.BytesIO() as file:
@@ -1404,7 +1457,7 @@ def test_file_upload(
 
     sid = file_upload_question["sid"]
     filename = "upload.zip"
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
     result = client.upload_file(sid, fieldname, filepath, filename=filename)
     assert result["success"]
     assert result["size"] == pytest.approx(filepath.stat().st_size / 1000, rel=5e-2)
@@ -1426,7 +1479,7 @@ def test_file_upload_no_filename(
     filepath.write_bytes(faker.zip())
 
     sid = file_upload_question["sid"]
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
     result_no_filename = client.upload_file(sid, fieldname, filepath)
     assert result_no_filename["success"]
     assert result_no_filename["size"] == pytest.approx(
@@ -1452,7 +1505,7 @@ def test_file_upload_invalid_extension(
     filepath.write_bytes(faker.zip())
 
     sid = file_upload_question["sid"]
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
 
     with assert_status_error(
         "The extension abc is not valid\\. Valid extensions are: zip",
