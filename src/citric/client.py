@@ -452,58 +452,35 @@ class Client:  # ruff: ignore[too-many-public-methods]
             participant_ids,
         )
 
-    def _get_question_mapping(
-        self,
-        survey_id: int,
-    ) -> dict[str, types.QuestionsListElement]:
-        """Get question mapping.
+    def _get_column_mapping(self, survey_id: int) -> dict[str, str]:
+        """Map question codes to the names of the response table columns.
+
+        The codes have the same format as the ones LimeSurvey uses when exporting
+        responses, e.g. ``G01Q01`` or ``G01Q01[SQ001]``.
+
+        https://github.com/LimeSurvey/LimeSurvey/blob/7086c4d5c774f365531661584e228e2b1af508ad/application/helpers/viewHelper.php#L155
 
         Args:
             survey_id: Survey ID.
 
         Returns:
-            Question mapping.
+            Mapping of question codes to column names.
         """
-        # TODO(edgarrmondragon): Map subquestion codes correctly. They are only unique
-        # within their parent question, so they can overwrite each other here, and their
-        # column names also include the parent question (e.g. `Q12_S34`). Consider
-        # building the mapping from `get_fieldmap` instead.
-        # https://github.com/LimeSurvey/LimeSurvey/blob/7086c4d5c774f365531661584e228e2b1af508ad/application/helpers/common_helper.php#L2085
-        return {q["title"]: q for q in self.list_questions(survey_id)}
+        mapping: dict[str, str] = {}
+        for column, field in self.get_fieldmap(survey_id).items():
+            # Skip fields that don't belong to a question, like `id` or `token`
+            if not field.get("qid"):
+                continue
 
-    def _fieldname_from_question(self, question: types.QuestionsListElement) -> str:
-        return (
-            f"Q{question['qid']}"
-            if self.server_version.major >= 7  # ruff: ignore[magic-value-comparison]
-            else f"{question['sid']}X{question['gid']}X{question['qid']}"
-        )
+            code = field["title"]
+            if aid := field.get("aid"):
+                code += f"[{aid}]"
+            # Only dual scale arrays have a scale label
+            if field.get("scale"):
+                code += f"[{int(field['scale_id']) + 1}]"
+            mapping[code] = column
 
-    def _map_response_keys(
-        self,
-        response_data: Mapping[str, Any],
-        question_mapping: dict[str, types.QuestionsListElement],
-    ) -> dict[str, Any]:
-        """Convert response keys to LimeSurvey's internal representation.
-
-        In LimeSurvey 7+, the key format changed from '<SID>X<GID>X<QID>' to
-        'Q<QID>'.
-
-        Args:
-            response_data: The response mapping.
-            question_mapping: A mapping of question titles to question dictionaries.
-
-        Returns:
-            A new dictionary with the keys mapped to the Q-style or <SID>X<GID>X<QID>
-            format.
-        """
-        return {
-            (
-                self._fieldname_from_question(question_mapping[key])
-                if key in question_mapping
-                else key
-            ): value
-            for key, value in response_data.items()
-        }
+        return mapping
 
     def _prepare_responses(
         self,
@@ -527,9 +504,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
             yield from map(dict, responses)
             return
 
-        questions = self._get_question_mapping(survey_id)
+        columns = self._get_column_mapping(survey_id)
         for response_data in responses:
-            yield self._map_response_keys(response_data, questions)
+            yield {columns.get(key, key): val for key, val in response_data.items()}
 
     def add_group(self, survey_id: int, title: str, description: str = "") -> int:
         """Add a new empty question group to a survey.
@@ -577,18 +554,21 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to add the response to.
             response_data: Single response as a mapping.
-            map_question_codes: Whether to convert question codes in the response keys
-                to column names, which requires requesting the survey's questions. Set
-                to ``False`` if the keys are already column names, as returned by
-                :meth:`get_fieldmap`, to skip that request.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             ID of the new response.
 
         .. versionadded:: 0.0.1
 
-        .. versionadded:: 3.2.0
+        .. versionadded:: NEXT_VERSION
            The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
         (data,) = self._prepare_responses(
             survey_id,
@@ -609,18 +589,21 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to add the response to.
             responses: Iterable of survey responses.
-            map_question_codes: Whether to convert question codes in the response keys
-                to column names, which requires requesting the survey's questions. Set
-                to ``False`` if the keys are already column names, as returned by
-                :meth:`get_fieldmap`, to skip that request.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             IDs of the new responses.
 
         .. versionadded:: 0.0.1
 
-        .. versionadded:: 3.2.0
+        .. versionadded:: NEXT_VERSION
            The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
         return [
             self._add_response(survey_id, data)
@@ -645,18 +628,21 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to update the response in.
             response_data: Response data to update.
-            map_question_codes: Whether to convert question codes in the response keys
-                to column names, which requires requesting the survey's questions. Set
-                to ``False`` if the keys are already column names, as returned by
-                :meth:`get_fieldmap`, to skip that request.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             True if the response was updated, False otherwise.
 
         .. versionadded:: 0.2.0
 
-        .. versionadded:: 3.2.0
+        .. versionadded:: NEXT_VERSION
            The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
         (data,) = self._prepare_responses(
             survey_id,
@@ -677,10 +663,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to update the responses in.
             responses_data: Iterable of responses data to update.
-            map_question_codes: Whether to convert question codes in the response keys
-                to column names, which requires requesting the survey's questions. Set
-                to ``False`` if the keys are already column names, as returned by
-                :meth:`get_fieldmap`, to skip that request.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             A list of values being True if the response was updated, False
@@ -688,8 +675,10 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 3.1.0
 
-        .. versionadded:: 3.2.0
+        .. versionadded:: NEXT_VERSION
            The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
         results: list[bool | LimeSurveyStatusError] = []
         for data in self._prepare_responses(

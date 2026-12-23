@@ -1,0 +1,5 @@
+kind: Fixed
+body: Map subquestion codes like `G01Q01[SQ001]` to the correct column names in `Client.add_response`, `Client.add_responses`, `Client.update_response` and `Client.update_responses`. Questions that have the same code as a subquestion of another question are now also mapped correctly
+time: 2026-12-22T18:59:49.311209-06:00
+custom:
+    Issue: "1951"
