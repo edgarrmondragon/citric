@@ -1625,6 +1625,18 @@ class RESTSurveyDetail(TypedDict):
     .. minlimesurveyattribute:: 7.12.0
     """
 
+    subquestionScales: NotRequired[dict[str, Literal[0, 1, 2]]]
+    """Number of subquestion scales of each question type.
+
+    Keyed by question type code. ``2`` for types with rows and columns, ``1`` for
+    other types with subquestions and ``0`` for types without subquestions. See
+    `QuestionService.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/e810204d699801ad6f7faeea2676a687d4de2dde/application/models/services/QuestionAggregateService/QuestionService.php#L513-L529>`_.
+
+    .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
     templateInherited: str
     formatInherited: str
     isEditorCompatible: NotRequired[bool]
@@ -1636,6 +1648,17 @@ class RESTSurveyDetail(TypedDict):
     questionTypeDefaultAttributeValues: NotRequired[dict[str, Any] | list[Any]]
     """An empty PHP array is serialized as a JSON list."""
     hasSurveyUpdatePermission: bool
+
+    canChangeSurveyGroup: NotRequired[bool]
+    """Whether the current user may move the survey to another survey group.
+
+    See `Survey.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/e810204d699801ad6f7faeea2676a687d4de2dde/application/models/Survey.php#L2821-L2832>`_.
+
+    .. version-added:: NEXT_VERSION
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
     surveyMenus: dict[str, Any]
     googleAnalyticsApiKeySetting: str | None
     ownersList: list[dict[str, Any]]
