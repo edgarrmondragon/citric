@@ -1633,7 +1633,7 @@ class RESTSurveyDetail(TypedDict):
     `QuestionService.php
     <https://github.com/LimeSurvey/LimeSurvey/blob/e810204d699801ad6f7faeea2676a687d4de2dde/application/models/services/QuestionAggregateService/QuestionService.php#L513-L529>`_.
 
-    .. version-added:: 3.2.0
+    .. version-added:: NEXT_VERSION
     .. minlimesurveyattribute:: 7.16.0
     """
 
@@ -1655,7 +1655,7 @@ class RESTSurveyDetail(TypedDict):
     See `Survey.php
     <https://github.com/LimeSurvey/LimeSurvey/blob/e810204d699801ad6f7faeea2676a687d4de2dde/application/models/Survey.php#L2821-L2832>`_.
 
-    .. version-added:: 3.2.0
+    .. version-added:: NEXT_VERSION
     .. minlimesurveyattribute:: 7.16.0
     """
 
