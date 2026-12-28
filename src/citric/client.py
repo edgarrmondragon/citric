@@ -1877,6 +1877,21 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return self.session.list_quotas(survey_id)
 
+    def list_response_exports(self) -> list[types.ResponseExportFormat]:
+        """Get the available response export formats.
+
+        Calls :rpc_method:`list_response_exports`.
+
+        This includes the formats provided by plugins installed on the server.
+
+        Returns:
+            List of response export formats, sorted by type.
+
+        .. versionadded:: NEXT_VERSION
+        .. minlimesurvey:: 7.12.0
+        """
+        return self.session.list_response_exports()
+
     def list_surveys(
         self,
         username: str | None = None,

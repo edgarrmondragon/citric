@@ -74,6 +74,7 @@ __all__ = [
     "RPCResponse",
     "ReadableFile",
     "ResponseData",
+    "ResponseExportFormat",
     "Result",
     "SetQuotaPropertiesResult",
     "SurveyListElement",
@@ -1306,6 +1307,22 @@ class ParticipantListElement(TypedDict, total=False):
 
     validuntil: str
     """End date of the participant access code."""
+
+
+class ResponseExportFormat(TypedDict):
+    """A response export format available on the server."""
+
+    type: str
+    """The export type, for example ``csv``."""
+
+    label: str | None
+    """The plain-text label, in English."""
+
+    tooltip: str | None
+    """The plain-text tooltip, in English."""
+
+    isDefault: bool
+    """Whether this is the default export format."""
 
 
 class ResponseData(TypedDict, total=False, extra_items=Any):  # type: ignore[call-arg]

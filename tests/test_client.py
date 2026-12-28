@@ -89,6 +89,16 @@ def test_export_timeline(client: Client):
     }
 
 
+def test_list_response_exports():
+    """The method takes no parameters other than the session key."""
+    transport = _RecordingTransport()
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        client.list_response_exports()
+
+    params = transport.params[transport.methods.index("list_response_exports")]
+    assert params == [SESSION_KEY]
+
+
 def test_invite_participants_unknown_status(client: Client):
     """Test invite_participants client method."""
     with pytest.raises(RuntimeError, match="Could not determine invitation status"):
