@@ -46,6 +46,7 @@ from citric.types import (
     QuotaListElement,
     QuotaProperties,
     ResponseData,
+    ResponseExportFormat,
     SurveyListElement,
     SurveyProperties,
     SurveySummary,
@@ -1685,6 +1686,31 @@ def test_users(
 def test_survey_groups(client: citric.Client):
     """Test survey group methods."""
     assert len(client.list_survey_groups()) == 1
+
+
+@pytest.mark.integration_test
+def test_list_response_exports(
+    request: pytest.FixtureRequest,
+    client: citric.Client,
+    server_version: semver.VersionInfo,
+):
+    """Test listing the available response export formats."""
+    request.applymarker(
+        pytest.mark.xfail(
+            server_version < (7, 12, 0),
+            reason=(
+                "The `list_response_exports` method is not available in LimeSurvey "
+                f"{server_version} < 7.12.0"
+            ),
+            raises=LimeSurveyApiError,
+            strict=True,
+        ),
+    )
+
+    formats = check_type(client.list_response_exports(), list[ResponseExportFormat])
+    types = {export_format["type"] for export_format in formats}
+    assert types >= set(enums.ResponsesExportFormat)
+    assert sum(export_format["isDefault"] for export_format in formats) == 1
 
 
 @pytest.mark.integration_test

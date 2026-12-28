@@ -46,6 +46,7 @@ Full list of methods is available at [the Remote Control documentation](https://
 | `list_participants` | [Yes](citric.Client.list_participants) | Return the IDs and properties of survey participants (RPC function) |
 | `list_questions` | [Yes](citric.Client.list_questions) | Return the ids and info of (sub-)questions of a survey/group (RPC function) |
 | `list_quotas` | [Yes](citric.Client.list_quotas) | List the quotas in a survey |
+| `list_response_exports` | [Yes](citric.Client.list_response_exports) | List available response export formats. |
 | `list_survey_groups` | [Yes](citric.Client.list_survey_groups) | List the survey groups belonging to a user |
 | `list_surveys` | [Yes](citric.Client.list_surveys) | List the survey belonging to a user (RPC function) |
 | `list_users` | [Yes](citric.Client.list_users) | Get list the ids and info of administration user(s) (RPC function) |
