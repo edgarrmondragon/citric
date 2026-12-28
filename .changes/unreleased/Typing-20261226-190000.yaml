@@ -1,0 +1,5 @@
+kind: Typing
+body: Added the `canChangeSurveyGroup` and `subquestionScales` keys that LimeSurvey 7.16.0 adds to `citric.types.RESTSurveyDetail`
+time: 2026-12-26T19:00:00.000000Z
+custom:
+    Issue: "1953"
