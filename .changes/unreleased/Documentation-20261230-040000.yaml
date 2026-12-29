@@ -1,0 +1,5 @@
+kind: Documentation
+body: Show how to validate responses with Pydantic in the cookbook
+time: 2026-12-30T04:00:00.000000Z
+custom:
+    Issue: "1929"

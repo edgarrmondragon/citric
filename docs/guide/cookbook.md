@@ -127,6 +127,26 @@ LimeSurvey imports.
 :end-before: end example
 ```
 
+## Validate responses with Pydantic
+
+Citric doesn't depend on [Pydantic](https://pydantic.dev/docs/), but Pydantic can validate the
+types in {mod}`citric.types` and {mod}`citric.types.rest` with a `TypeAdapter`. Those types
+describe what LimeSurvey returns, so dates are strings. To get `datetime` objects instead,
+write a model with the fields you need:
+
+```{literalinclude} ../code_samples/pydantic_validation.py
+:start-after: start example
+:end-before: end example
+```
+
+When you validate Citric's types, keep in mind that:
+
+- Pydantic converts some values, such as `"7"` to `7`. Use `validate_python(..., strict=True)` to
+  raise an error instead. Don't use it with your own model, because it also rejects dates that
+  are strings.
+- For most types, the result leaves out any keys that Citric doesn't know about. Use
+  `validate_python(..., extra="allow")` to keep them.
+
 ## Export responses to a [DuckDB](https://duckdb.org/) database and analyze with SQL
 
 ```{literalinclude} ../code_samples/duckdb_sql.py
