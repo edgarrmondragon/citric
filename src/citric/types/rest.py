@@ -1075,6 +1075,15 @@ RESTPermission = TypedDict(
 )
 """Whether each action is allowed by a permission, as returned by the REST API.
 
+- ``create``: Whether the user can create items.
+- ``read``: Whether the user can view items.
+- ``update``: Whether the user can update items.
+- ``delete``: Whether the user can delete items.
+- ``import``: Whether the user can import items.
+- ``export``: Whether the user can export items.
+
+Actions that don't apply to a permission are always ``False``.
+
 .. version-added:: NEXT_VERSION
 """
 
@@ -1228,9 +1237,10 @@ RESTPermissions = TypedDict(
 )
 """The permissions of a user, as returned by the REST API.
 
-``global`` has the global permissions, keyed by name. ``survey`` has the permissions
-granted on each survey, keyed by survey ID and name. ``effective`` is only returned
-for a survey ID, by LimeSurvey 7.5.0 and later.
+- ``global``: The global permissions, keyed by name.
+- ``survey``: The permissions granted on each survey, keyed by survey ID and name.
+- ``effective``: What the user can do in the requested survey. Only returned for a
+  survey ID, by LimeSurvey 7.5.0 and later.
 
 .. version-added:: NEXT_VERSION
 """
