@@ -8,9 +8,9 @@
 | `GET /rest/v1/survey-detail/{survey_id}` | [Yes](citric.RESTClient.get_survey_details) |
 | `PATCH /rest/v1/survey-detail/{survey_id}` | [Yes](citric.RESTClient.patch_survey) |
 | `POST /rest/v1/survey-import` | [Yes](citric.RESTClient.import_survey) |
-| `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.RESTResponses.list_) |
-| `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.RESTResponses.patch) |
-| `POST /rest/v1/survey-responses-export/{survey_id}` | [Yes](citric.RESTResponses.export) |
+| `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.list_) |
+| `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.patch) |
+| `POST /rest/v1/survey-responses-export/{survey_id}` | [Yes](citric.rest.RESTResponses.export) |
 | `GET /rest/v1/statistics-overview/{survey_id}` | [Yes](citric.RESTClient.get_statistics_overview) |
 | `GET /rest/v1/statistics-glance/{survey_id}` | [Yes](citric.RESTClient.get_statistics_glance) |
 | `GET /rest/v1/statistics/{survey_id}` | [Yes](citric.RESTClient.get_statistics) |

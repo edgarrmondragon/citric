@@ -163,7 +163,7 @@ class _MultipartBody:
 class RESTResponses:
     """Operations on survey responses.
 
-    Use it through :attr:`RESTClient.responses` instead of creating it directly.
+    Use it through :attr:`citric.RESTClient.responses` instead of creating it directly.
 
     Args:
         client: The REST client used to make the requests.
@@ -817,7 +817,8 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
     ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage:
         """Get one page of the responses of a survey.
 
-        Same as :meth:`RESTResponses.list_`, available as ``client.responses.list_``.
+        Same as :meth:`~citric.rest.RESTResponses.list_`, available as
+        ``client.responses.list_``.
 
         Args:
             survey_id: Survey ID.
@@ -878,7 +879,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
     ) -> bytes:
         """Export the responses of a survey to a file.
 
-        Same as :meth:`RESTResponses.export`, available as
+        Same as :meth:`~citric.rest.RESTResponses.export`, available as
         ``client.responses.export``.
 
         Args:
