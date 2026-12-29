@@ -11,6 +11,7 @@ import io
 import json
 import operator
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -22,16 +23,19 @@ from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
 from citric.types.rest import (
     RESTLanguage,
+    RESTQuestionField,
     RESTResponseFilter,
     RESTSiteSettings,
     RESTStatisticsDateValues,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,
+    RESTSurveyArchive,
     RESTSurveyDetail,
     RESTSurveyGroupList,
     RESTSurveyImageUploadResult,
     RESTSurveyImportResult,
+    RESTSurveyLogic,
     RESTSurveyResponsesPage,
     RESTSurveyResponsesPatchResult,
     RESTSurveyTemplate,
@@ -182,6 +186,119 @@ def test_get_template(
         RESTSurveyTemplate,
     )
     assert '<html lang="es"' in result["template"]
+
+
+@pytest.mark.integration_test
+def test_get_fieldnames(
+    client: Client,
+    rest_client: RESTClient,
+    server_version: semver.Version,
+):
+    """Test getting the response columns of each question."""
+    if server_version < semver.Version(7, 0, 0):
+        pytest.skip("Question field names require LimeSurvey 7.0.0")
+
+    with Path("./examples/answers.lss").open("rb") as file:
+        survey_id = client.import_survey(file)
+
+    try:
+        fieldnames = check_type(
+            rest_client.surveys.get_fieldnames(survey_id),
+            dict[str, list[RESTQuestionField]],
+        )
+        fields = [field for fields in fieldnames.values() for field in fields]
+        assert any(field["sqid"] for field in fields)
+        assert {f["fieldname"] for f in fields} <= client.get_fieldmap(survey_id).keys()
+    finally:
+        client.delete_survey(survey_id)
+
+
+@pytest.mark.integration_test
+def test_get_fieldnames_empty(
+    client: Client,
+    rest_client: RESTClient,
+    server_version: semver.Version,
+):
+    """Test getting the response columns of a survey without questions."""
+    if server_version < semver.Version(7, 0, 0):
+        pytest.skip("Question field names require LimeSurvey 7.0.0")
+
+    survey_id = client.add_survey(777123, "Empty", "en")
+    try:
+        assert rest_client.surveys.get_fieldnames(survey_id) == {}
+    finally:
+        client.delete_survey(survey_id)
+
+
+@pytest.mark.integration_test
+def test_get_archives(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test getting the archived data of a survey."""
+    if server_version < semver.Version(6, 15, 0):  # pragma: no cover
+        pytest.skip("Survey archives require LimeSurvey 6.15.0")
+
+    assert rest_client.surveys.get_archives(survey_id) == []
+
+    client.activate_survey(survey_id)
+    client.add_response(survey_id, {"submitdate": "2026-01-01 00:00:00"})
+    rest_client.surveys.patch(
+        survey_id,
+        [
+            {
+                "entity": "surveyStatus",
+                "op": "update",
+                "id": survey_id,
+                "props": {"deactivate": True},
+            },
+        ],
+    )
+
+    (archive,) = check_type(
+        rest_client.surveys.get_archives(survey_id),
+        list[RESTSurveyArchive],
+    )
+    assert archive["count"] == 1
+    assert "questions" in archive["types"]
+
+    client.activate_survey(survey_id)
+    archives = check_type(
+        rest_client.surveys.get_archives(survey_id),
+        list[RESTSurveyArchive],
+    )
+    assert archives[0]["timestamp"] == archive["timestamp"]
+    if server_version >= semver.Version(6, 16, 0):  # pragma: no branch
+        assert archives[-1]["timestamp"] == 0
+
+
+@pytest.mark.integration_test
+def test_get_logic(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test checking the logic of a survey."""
+    if server_version < semver.Version(7, 0, 1):
+        pytest.skip("Survey logic requires LimeSurvey 7.0.1")
+
+    result = check_type(rest_client.surveys.get_logic(survey_id), RESTSurveyLogic)
+    assert result["errors"] == 0
+    assert result["html"]
+
+    question = client.list_questions(survey_id)[0]
+    client.set_question_properties(question["qid"], relevance="missing_variable == 1")
+
+    result = rest_client.surveys.get_logic(
+        survey_id,
+        question_id=question["qid"],
+        language="en",
+        assessments=False,
+    )
+    assert result["errors"] > 0
 
 
 @pytest.mark.integration_test

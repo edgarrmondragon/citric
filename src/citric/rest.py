@@ -42,17 +42,20 @@ if TYPE_CHECKING:
     from citric.transport.protocol import HTTPResponse, HTTPTransport
     from citric.types.rest import (
         RESTLanguage,
+        RESTQuestionField,
         RESTResponseFilter,
         RESTSiteSettings,
         RESTStatisticsDateValues,
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
         RESTStatisticsPage,
+        RESTSurveyArchive,
         RESTSurveyDetail,
         RESTSurveyFilesPage,
         RESTSurveyGroupList,
         RESTSurveyImageUploadResult,
         RESTSurveyImportResult,
+        RESTSurveyLogic,
         RESTSurveyResponsesPage,
         RESTSurveyResponsesPatchResult,
         RESTSurveyTemplate,
@@ -883,6 +886,96 @@ class RESTSurveys:
             msg = "Survey template could not be retrieved"
             raise LimeSurveyApiError(msg)
         return result
+
+    def get_fieldnames(self, survey_id: int) -> dict[str, list[RESTQuestionField]]:
+        """Get the response columns of each question.
+
+        The names can be used in the ``fields`` and ``filters`` of
+        :meth:`~citric.rest.RESTResponses.list_`, and to update responses with
+        :meth:`~citric.rest.RESTResponses.patch`.
+
+        Args:
+            survey_id: Survey ID.
+
+        Returns:
+            Mapping of question IDs, as strings, to their response columns. It doesn't
+            include the columns for comments and file counts.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/survey-questions-fieldname/{survey_id}",
+        )
+        # PHP encodes an empty mapping as a list
+        return response.json() or {}
+
+    def get_archives(self, survey_id: int) -> list[RESTSurveyArchive]:
+        """Get the data that was archived each time a survey was deactivated.
+
+        Args:
+            survey_id: Survey ID.
+
+        Returns:
+            List of archives, oldest first. From LimeSurvey 6.16.0, if the survey is
+            active, the last item stands for its current data and has the timestamp
+            ``0``.
+
+        .. minlimesurvey:: 6.15.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/survey-archives/{survey_id}",
+        )
+        archives = response.json()
+        for archive in archives:
+            # LimeSurvey 6.15 returns the count as a string
+            archive["count"] = int(archive["count"])
+        return archives
+
+    def get_logic(
+        self,
+        survey_id: int,
+        *,
+        group_id: int | None = None,
+        question_id: int | None = None,
+        language: str | None = None,
+        assessments: bool | None = None,
+    ) -> RESTSurveyLogic:
+        """Check the ExpressionScript logic of a survey.
+
+        Args:
+            survey_id: Survey ID.
+            group_id: Only check this question group.
+            question_id: Only check this question.
+            language: Language of the survey texts in the report. Defaults to the
+                survey's base language.
+            assessments: Whether to include the assessment values. Defaults to the
+                survey's setting.
+
+        Returns:
+            The report, and the number of errors found.
+
+        .. minlimesurvey:: 7.0.1
+
+        .. versionadded:: NEXT_VERSION
+        """
+        params: dict[str, Any] = {
+            "gid": group_id,
+            "qid": question_id,
+            "lang": language,
+            "assessments": None if assessments is None else "NY"[assessments],
+        }
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/survey-logic/{survey_id}",
+            params={k: v for k, v in params.items() if v is not None},
+        )
+        return response.json()["surveyLogic"]
 
     def upload_image(
         self,

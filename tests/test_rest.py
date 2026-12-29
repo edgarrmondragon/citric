@@ -8,7 +8,7 @@ import io
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from typing import TYPE_CHECKING, assert_type
+from typing import TYPE_CHECKING, Any, assert_type
 
 import pytest
 import requests
@@ -540,6 +540,59 @@ def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
             "unnestFiles": True,
         },
     ]
+
+
+def test_surveys_get_fieldnames(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the response columns of each question."""
+    fields = {"1": [{"fieldname": "Q1", "qid": 1}]}
+    path = "/rest/v1/survey-questions-fieldname"
+    httpserver.expect_request(f"{path}/1", method="GET").respond_with_json(fields)
+    httpserver.expect_request(f"{path}/2", method="GET").respond_with_json([])
+
+    assert rest_client.surveys.get_fieldnames(1) == fields
+    assert rest_client.surveys.get_fieldnames(2) == {}
+
+
+def test_surveys_get_archives(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the archived data of a survey."""
+    archive = {"timestamp": "20261229212150", "types": ["questions"]}
+    httpserver.expect_request(
+        "/rest/v1/survey-archives/12345",
+        method="GET",
+    ).respond_with_json([{**archive, "count": 1}, {**archive, "count": "2"}])
+
+    assert rest_client.surveys.get_archives(12345) == [
+        {**archive, "count": 1},
+        {**archive, "count": 2},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "query"),
+    [
+        ({}, {}),
+        ({"assessments": False}, {"assessments": "N"}),
+        (
+            {"group_id": 1, "question_id": 2, "language": "es", "assessments": True},
+            {"gid": "1", "qid": "2", "lang": "es", "assessments": "Y"},
+        ),
+    ],
+)
+def test_surveys_get_logic(
+    rest_client: RESTClient,
+    httpserver: HTTPServer,
+    kwargs: dict[str, Any],
+    query: dict[str, str],
+):
+    """Test checking the logic of a survey."""
+    httpserver.expect_request(
+        "/rest/v1/survey-logic/12345",
+        method="GET",
+        query_string=query,
+    ).respond_with_json({"surveyLogic": {"html": "<p>", "errors": 0}})
+
+    result = rest_client.surveys.get_logic(12345, **kwargs)
+    assert result == {"html": "<p>", "errors": 0}
 
 
 def test_surveys_get_template(rest_client: RESTClient, httpserver: HTTPServer):
