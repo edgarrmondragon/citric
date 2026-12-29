@@ -35,7 +35,7 @@ else:
     from mimetypes import guess_type as guess_file_type
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping, Sequence
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
     from types import TracebackType
     from typing import IO, Literal, Self
 
@@ -44,6 +44,7 @@ if TYPE_CHECKING:
         RESTLanguage,
         RESTResponseFilter,
         RESTSiteSettings,
+        RESTStatisticsDateValues,
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
         RESTStatisticsPage,
@@ -65,6 +66,7 @@ __all__ = [
     "RESTClient",
     "RESTI18n",
     "RESTResponses",
+    "RESTStatistics",
     "RESTSurveys",
     "RESTUsers",
 ]
@@ -80,6 +82,24 @@ def _encode_params(url: str, params: Mapping[str, Any]) -> str:
         query = f"{split.query}&{query}"
 
     return urlunsplit(split._replace(query=query))
+
+
+def _nest_params(name: str, value: Any) -> Iterator[tuple[str, Any]]:  # ruff: ignore[any-type]
+    """Encode nested lists and mappings as query parameters, like PHP expects.
+
+    Yields:
+        Pairs of parameter name, like ``name[0][key]``, and value.
+    """
+    items: Iterable[tuple[Any, Any]]
+    if isinstance(value, dict):
+        items = value.items()
+    elif isinstance(value, (list, tuple)):
+        items = enumerate(value)
+    else:
+        yield name, value
+        return
+    for key, item in items:
+        yield from _nest_params(f"{name}[{key}]", item)
 
 
 def _reject_line_breaks(value: str) -> None:
@@ -452,6 +472,213 @@ class RESTResponses:
             json={key: value for key, value in body.items() if value is not None},
         )
         return response.content
+
+
+class RESTStatistics:
+    """Operations on survey statistics.
+
+    Use it through :attr:`citric.RESTClient.statistics` instead of creating it directly.
+
+    Args:
+        client: The REST client used to make the requests.
+
+    .. minlimesurvey:: 7.0.0
+
+    .. versionadded:: NEXT_VERSION
+    """
+
+    def __init__(self, client: RESTClient) -> None:
+        self._client = client
+
+    def overview(
+        self,
+        survey_id: int,
+        *,
+        language: str | None = None,
+    ) -> RESTStatisticsOverviewResponse:
+        """Get the statistics overview of a survey.
+
+        It includes the response counts, the daily activity for the last 30 days
+        and the latest responses.
+
+        Args:
+            survey_id: Survey ID.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+
+        Returns:
+            The statistics overview.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/statistics-overview/{survey_id}",
+            params={"language": language} if language is not None else None,
+        )
+        return response.json()
+
+    def glance(
+        self,
+        survey_id: int,
+        *,
+        language: str | None = None,
+    ) -> RESTStatisticsGlance:
+        """Get the statistics of a survey at a glance.
+
+        Args:
+            survey_id: Survey ID.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+
+        Returns:
+            The response counts and completion figures.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/statistics-glance/{survey_id}",
+            params={"language": language} if language is not None else None,
+        )
+        return response.json()
+
+    def get(
+        self,
+        survey_id: int,
+        *,
+        min_id: int | None = None,
+        max_id: int | None = None,
+        completed: bool | None = None,
+        search: Sequence[str] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
+        language: str | None = None,
+        page_size: int | None = None,
+        current_page: int | None = None,
+    ) -> RESTStatisticsPage:
+        """Get one page of the statistics of a survey, per question.
+
+        Args:
+            survey_id: Survey ID.
+            min_id: Only include responses with an ID of at least this.
+            max_id: Only include responses with an ID of at most this.
+            completed: Only include complete (``True``) or incomplete (``False``)
+                responses.
+            search: Search terms, to only include responses containing them.
+            filter_set: Filters by question, survey data or participant, as for
+                :meth:`RESTResponses.list_ <citric.rest.RESTResponses.list_>`.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+            page_size: Number of questions per page.
+            current_page: Zero-based page number.
+
+        Returns:
+            The page of statistics.
+
+        .. warning::
+           Versions of LimeSurvey that don't support a parameter ignore it, so the
+           statistics can include more responses than expected.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. minlimesurveyparam:: 7.0.13 search
+
+        .. minlimesurveyparam:: 7.0.13 page_size
+
+        .. minlimesurveyparam:: 7.0.13 current_page
+
+        .. minlimesurveyparam:: 7.9.0 filter_set
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return self._get(
+            f"/rest/v1/statistics/{survey_id}",
+            {
+                "minId": min_id,
+                "maxId": max_id,
+                "completed": completed,
+                "search[]": search,
+                "language": language,
+                "pageSize": page_size,
+                "page": current_page,
+            },
+            filter_set,
+        )
+
+    def get_date_values(  # ruff: ignore[too-many-parameters]
+        self,
+        survey_id: int,
+        question_id: int,
+        *,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        decrypt: bool = False,
+        min_id: int | None = None,
+        max_id: int | None = None,
+        completed: bool | None = None,
+        search: Sequence[str] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
+        language: str | None = None,
+    ) -> RESTStatisticsDateValues:
+        """Get the number of answers to a date question, per day and time.
+
+        Args:
+            survey_id: Survey ID.
+            question_id: ID of a date question.
+            date_from: First date to include, as ``YYYY-MM-DD``.
+            date_to: Last date to include, as ``YYYY-MM-DD``.
+            decrypt: Whether to decrypt the answers. Required for encrypted
+                questions, and rejected for the rest.
+            min_id: Only include responses with an ID of at least this.
+            max_id: Only include responses with an ID of at most this.
+            completed: Only include complete (``True``) or incomplete (``False``)
+                responses.
+            search: Search terms, to only include responses containing them.
+            filter_set: Filters by question, survey data or participant, as for
+                :meth:`RESTResponses.list_ <citric.rest.RESTResponses.list_>`.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+
+        Returns:
+            The number of answers per day and time.
+
+        .. minlimesurvey:: 7.12.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return self._get(
+            f"/rest/v1/statistics-date-values/{survey_id}",
+            {
+                "qid": question_id,
+                "from": date_from,
+                "to": date_to,
+                "decrypt": decrypt or None,
+                "minId": min_id,
+                "maxId": max_id,
+                "completed": completed,
+                "search[]": search,
+                "language": language,
+            },
+            filter_set,
+        )
+
+    def _get(
+        self,
+        path: str,
+        params: Mapping[str, Any],
+        filter_set: Sequence[RESTResponseFilter] | None,
+    ) -> Any:  # ruff: ignore[any-type]
+        query = {
+            key: str(value).lower() if isinstance(value, bool) else value
+            for key, value in params.items()
+            if value is not None
+        }
+        query.update(_nest_params("filterSet", list(filter_set or ())))
+        return self._client.make_request("GET", path, params=query).json()
 
 
 class RESTSurveys:
@@ -973,6 +1200,16 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         """
         return RESTResponses(self)
 
+    @cached_property
+    def statistics(self) -> RESTStatistics:
+        """Operations on survey statistics.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return RESTStatistics(self)
+
     @property
     def _auth_headers(self) -> dict[str, str]:
         assert self.session_id is not None  # ruff: ignore[assert]
@@ -1433,6 +1670,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         It includes the response counts, the daily activity for the last 30 days
         and the latest responses.
 
+        Same as :meth:`~citric.rest.RESTStatistics.overview`, available as
+        ``client.statistics.overview``.
+
         Args:
             survey_id: Survey ID.
             language: Language of the question and answer texts. Defaults to the
@@ -1445,12 +1685,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 3.0.0
         """
-        response = self.make_request(
-            "GET",
-            f"/rest/v1/statistics-overview/{survey_id}",
-            params={"language": language} if language is not None else None,
-        )
-        return response.json()
+        return self.statistics.overview(survey_id, language=language)
 
     def get_statistics_glance(
         self,
@@ -1459,6 +1694,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         language: str | None = None,
     ) -> RESTStatisticsGlance:
         """Get the statistics of a survey at a glance.
+
+        Same as :meth:`~citric.rest.RESTStatistics.glance`, available as
+        ``client.statistics.glance``.
 
         Args:
             survey_id: Survey ID.
@@ -1472,12 +1710,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 3.0.0
         """
-        response = self.make_request(
-            "GET",
-            f"/rest/v1/statistics-glance/{survey_id}",
-            params={"language": language} if language is not None else None,
-        )
-        return response.json()
+        return self.statistics.glance(survey_id, language=language)
 
     def get_statistics(
         self,
@@ -1492,6 +1725,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         current_page: int | None = None,
     ) -> RESTStatisticsPage:
         """Get one page of the statistics of a survey, per question.
+
+        Same as :meth:`~citric.rest.RESTStatistics.get`, available as
+        ``client.statistics.get``.
 
         Args:
             survey_id: Survey ID.
@@ -1512,21 +1748,16 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 3.0.0
         """
-        params: dict[str, Any] = {
-            "minId": min_id,
-            "maxId": max_id,
-            "completed": None if completed is None else str(completed).lower(),
-            "search[]": search,
-            "language": language,
-            "pageSize": page_size,
-            "page": current_page,
-        }
-        response = self.make_request(
-            "GET",
-            f"/rest/v1/statistics/{survey_id}",
-            params={key: value for key, value in params.items() if value is not None},
+        return self.statistics.get(
+            survey_id,
+            min_id=min_id,
+            max_id=max_id,
+            completed=completed,
+            search=search,
+            language=language,
+            page_size=page_size,
+            current_page=current_page,
         )
-        return response.json()
 
     def get_site_settings(self) -> RESTSiteSettings:
         """Get the settings of the LimeSurvey site.

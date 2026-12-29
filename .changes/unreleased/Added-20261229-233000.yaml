@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.statistics`, with the `overview`, `glance`, `get` and `get_date_values` methods. `get` and `get_date_values` accept a `filter_set`, which requires LimeSurvey 7.9.0 or later
+time: 2026-12-29T23:30:00.000000Z
+custom:
+    Issue: "1902"
