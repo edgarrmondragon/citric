@@ -24,7 +24,11 @@ from citric.rest import (
     _encode_params,  # ruff: ignore[import-private-name]
     _MultipartBody,  # ruff: ignore[import-private-name]
 )
-from citric.types.rest import RESTSurveyFilesPage, RESTSurveyResponsesPage
+from citric.types.rest import (
+    RESTResponseFilter,
+    RESTSurveyFilesPage,
+    RESTSurveyResponsesPage,
+)
 
 if sys.version_info >= (3, 12):
     from typing import override
@@ -536,6 +540,29 @@ def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
             "unnestFiles": True,
         },
     ]
+
+
+def test_responses_filter_set(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test listing and exporting responses with a filter set."""
+    filter_set: list[RESTResponseFilter] = [
+        {"source": "question", "qid": 1, "text": "foo"},
+        {"source": "surveyData", "join": "or", "field": "id", "numberMin": 2},
+        {"source": "participant", "attribute": "email", "value": "@example.com"},
+    ]
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="POST",
+        json={"filterSet": filter_set},
+    ).respond_with_json({"responses": []})
+    httpserver.expect_request(
+        "/rest/v1/survey-responses-export/12345",
+        method="POST",
+        json={"type": "csv", "filterSet": filter_set},
+    ).respond_with_data(b"id")
+
+    result = rest_client.responses.list_(12345, filter_set=filter_set)
+    assert result == {"responses": []}
+    assert rest_client.responses.export(12345, filter_set=filter_set) == b"id"
 
 
 def test_get_survey_responses_overloads(

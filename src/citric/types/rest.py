@@ -5,7 +5,8 @@
 from __future__ import annotations
 
 import sys
-from typing import Any, Literal, NotRequired
+from collections.abc import Sequence
+from typing import Any, Literal, NotRequired, TypeAlias
 
 if sys.version_info >= (3, 15):
     from typing import TypedDict
@@ -18,13 +19,16 @@ __all__ = [
     "RESTDateFormat",
     "RESTEffectivePermissions",
     "RESTLanguage",
+    "RESTParticipantFilter",
     "RESTPermission",
     "RESTPermissions",
     "RESTQuestion",
+    "RESTQuestionFilter",
     "RESTQuestionGroup",
     "RESTQuestionGroupL10n",
     "RESTQuestionL10n",
     "RESTResponseData",
+    "RESTResponseFilter",
     "RESTShowGroupInfo",
     "RESTShowQNumCode",
     "RESTSiteSettings",
@@ -35,6 +39,7 @@ __all__ = [
     "RESTStatisticsOverviewData",
     "RESTStatisticsOverviewResponse",
     "RESTStatisticsPage",
+    "RESTSurveyDataFilter",
     "RESTSurveyDetail",
     "RESTSurveyFile",
     "RESTSurveyFilesPage",
@@ -1262,3 +1267,154 @@ class RESTUserPermissions(TypedDict):
 
     .. minlimesurveyattribute:: 7.16.0
     """
+
+
+class RESTQuestionFilter(TypedDict):
+    """Filter responses by the answer to a question.
+
+    The keys to use depend on the type of the question:
+
+    - Single and multiple choice: ``answerCodes``.
+    - Text: ``text``.
+    - Numerical input: ``numberMin`` and ``numberMax``.
+    - Date: ``dateFrom`` and ``dateTo``.
+    - Multiple short text and multiple numerical input: ``subquestion``, and the
+      same keys as for text or numerical input.
+    - Arrays: ``row`` and ``column``, and ``column2`` for the second scale.
+    - Arrays of numbers or texts: ``row`` and ``column``, and the same keys as for
+      numerical input or text.
+    - Ranking: ``row`` and ``column``.
+    - File upload: ``fileUploaded``, and ``text`` for the titles of the files.
+
+    .. minlimesurvey:: 7.9.0
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    source: Literal["question"]
+    """Kind of filter."""
+
+    join: NotRequired[Literal["and", "or"]]
+    """How to combine the filter with the ones before it. Defaults to ``and``."""
+
+    qid: int
+    """Question ID."""
+
+    answerCodes: NotRequired[Sequence[str | int]]
+    """Answers to match any of.
+
+    Answer codes, or subquestion IDs for multiple choice questions. Use ``-oth-`` for
+    the "Other" option.
+    """
+
+    text: NotRequired[str]
+    """Text that the answer contains."""
+
+    numberMin: NotRequired[float]
+    """Minimum value, inclusive."""
+
+    numberMax: NotRequired[float]
+    """Maximum value, inclusive."""
+
+    dateFrom: NotRequired[str]
+    """First date, as ``YYYY-MM-DD``."""
+
+    dateTo: NotRequired[str]
+    """Last date, as ``YYYY-MM-DD``."""
+
+    subquestion: NotRequired[int]
+    """Subquestion ID."""
+
+    row: NotRequired[int]
+    """Subquestion ID of the row, or the position for ranking questions, from 1."""
+
+    column: NotRequired[str | int]
+    """Answer code, or subquestion ID of the column for arrays of numbers or texts."""
+
+    column2: NotRequired[str | int]
+    """Answer code in the second scale."""
+
+    fileUploaded: NotRequired[Literal["Y", "N"]]
+    """Whether files were uploaded."""
+
+
+class RESTSurveyDataFilter(TypedDict):
+    """Filter responses by their own data, like the submission date.
+
+    The keys to use depend on the ``field``:
+
+    - ``id`` and ``seed``: ``numberMin`` and ``numberMax``.
+    - ``submitdate`` and ``datestamp``: ``dateFrom`` and ``dateTo``.
+    - ``completed``: ``included``.
+    - ``startlanguage``: ``languages``.
+
+    .. minlimesurvey:: 7.9.0
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    source: Literal["surveyData"]
+    """Kind of filter."""
+
+    join: NotRequired[Literal["and", "or"]]
+    """How to combine the filter with the ones before it. Defaults to ``and``."""
+
+    field: Literal[
+        "id",
+        "seed",
+        "submitdate",
+        "datestamp",
+        "completed",
+        "startlanguage",
+    ]
+    """Field to filter by."""
+
+    numberMin: NotRequired[float]
+    """Minimum value, inclusive."""
+
+    numberMax: NotRequired[float]
+    """Maximum value, inclusive."""
+
+    dateFrom: NotRequired[str]
+    """First date, as ``YYYY-MM-DD``."""
+
+    dateTo: NotRequired[str]
+    """Last date, as ``YYYY-MM-DD``."""
+
+    included: NotRequired[Literal["all", "complete", "incomplete"]]
+    """Which responses to include."""
+
+    languages: NotRequired[Sequence[str]]
+    """Language codes to match any of."""
+
+
+class RESTParticipantFilter(TypedDict):
+    """Filter responses by the data of their participant.
+
+    The survey can't be anonymized, and must have a participants table.
+
+    .. minlimesurvey:: 7.9.0
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    source: Literal["participant"]
+    """Kind of filter."""
+
+    join: NotRequired[Literal["and", "or"]]
+    """How to combine the filter with the ones before it. Defaults to ``and``."""
+
+    attribute: str
+    """Column of the participants table, like ``email`` or ``attribute_1``."""
+
+    value: str | int
+    """Text that the attribute contains, or the exact value of numerical attributes."""
+
+
+RESTResponseFilter: TypeAlias = (
+    RESTQuestionFilter | RESTSurveyDataFilter | RESTParticipantFilter
+)
+"""A filter for survey responses.
+
+.. version-added:: NEXT_VERSION
+"""

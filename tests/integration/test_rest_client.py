@@ -22,6 +22,7 @@ from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
 from citric.types.rest import (
     RESTLanguage,
+    RESTResponseFilter,
     RESTSiteSettings,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
@@ -199,6 +200,115 @@ def test_get_survey_responses(
     # Files can only be listed for a file upload column
     with pytest.raises(LimeSurveyApiError):
         rest_client.get_survey_responses(survey_id, fields=["id"], unnest_files=True)
+
+
+@pytest.mark.integration_test
+def test_survey_responses_filter_set(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+    subtests: pytest.Subtests,
+):
+    """Test filtering survey responses by question, survey data and participant."""
+    if server_version < semver.Version(7, 9, 0):
+        pytest.skip("Filter sets require LimeSurvey 7.9.0")
+
+    questions = {q["title"]: q for q in client.list_questions(survey_id)}
+    text, choice = questions["G01Q01"], questions["G01Q02"]
+    client.activate_survey(survey_id)
+    client.activate_tokens(survey_id)
+    client.add_participants(
+        survey_id,
+        participant_data=[
+            {
+                "email": f"{name}@example.com",
+                "firstname": name,
+                "lastname": "Test",
+                "token": name,
+            }
+            for name in ("ana", "bob")
+        ],
+        create_tokens=False,
+    )
+
+    def add(answer: str, code: str, date: str, token: str) -> int:
+        return client.add_response(
+            survey_id,
+            {
+                fieldname_from_question(client, text): answer,
+                fieldname_from_question(client, choice): code,
+                "submitdate": f"{date} 12:00:00",
+                "token": token,
+            },
+        )
+
+    first = add("black coffee", "1", "2026-01-01", "ana")
+    second = add("green tea", "2", "2026-02-01", "bob")
+    third = add("iced coffee", "3", "2026-03-01", "bob")
+
+    coffee: RESTResponseFilter = {
+        "source": "question",
+        "qid": text["qid"],
+        "text": "coffee",
+    }
+    codes: RESTResponseFilter = {
+        "source": "question",
+        "qid": choice["qid"],
+        "answerCodes": ["2", "3"],
+    }
+    dates: RESTResponseFilter = {
+        "source": "surveyData",
+        "field": "submitdate",
+        "dateFrom": "2026-02-01",
+        "dateTo": "2026-02-01",
+    }
+    only_first: RESTResponseFilter = {
+        "source": "surveyData",
+        "join": "or",
+        "field": "id",
+        "numberMin": first,
+        "numberMax": first,
+    }
+    incomplete: RESTResponseFilter = {
+        "source": "surveyData",
+        "field": "completed",
+        "included": "incomplete",
+    }
+    participant: RESTResponseFilter = {
+        "source": "participant",
+        "attribute": "email",
+        "value": "ana@",
+    }
+    cases: dict[str, tuple[list[RESTResponseFilter], set[int]]] = {
+        "text": ([coffee], {first, third}),
+        "answer codes": ([codes], {second, third}),
+        "dates": ([dates], {second}),
+        "and": ([coffee, codes], {third}),
+        "or": ([coffee, codes, only_first], {first, third}),
+        "incomplete": ([incomplete], set()),
+        "participant": ([participant], {first}),
+        # Ignored by LimeSurvey, because it doesn't have a value to match
+        "no value": (
+            [{"source": "question", "qid": text["qid"]}],
+            {first, second, third},
+        ),
+    }
+    for name, (filter_set, expected) in cases.items():
+        with subtests.test(msg=name):
+            page = rest_client.responses.list_(survey_id, filter_set=filter_set)
+            assert {response["id"] for response in page["responses"]} == expected
+
+    content = rest_client.responses.export(survey_id, filter_set=[coffee])
+    assert b"iced coffee" in content
+    assert b"green tea" not in content
+
+    # Questions from other surveys are rejected
+    with pytest.raises(LimeSurveyApiError, match="999999"):
+        rest_client.responses.list_(
+            survey_id,
+            filter_set=[{"source": "question", "qid": 999999, "text": "coffee"}],
+        )
 
 
 @pytest.mark.integration_test

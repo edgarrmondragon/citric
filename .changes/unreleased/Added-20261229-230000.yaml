@@ -1,0 +1,5 @@
+kind: Added
+body: Add the `filter_set` parameter to `RESTClient.responses.list_` and `RESTClient.responses.export`, to filter responses by question, survey data or participant. Requires LimeSurvey 7.9.0 or later
+time: 2026-12-29T23:00:00.000000Z
+custom:
+    Issue: "1902"
