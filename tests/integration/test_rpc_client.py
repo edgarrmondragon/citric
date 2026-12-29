@@ -306,6 +306,10 @@ def test_import_survey(client: citric.Client, subtests: pytest.Subtests):
     with subtests.test(msg="imported survey has custom name"):
         assert survey_props["surveyls_title"] == "Custom Name"
 
+    with subtests.test(msg="imported survey inherits its CAPTCHA settings"):
+        props = check_type(client.get_survey_properties(imported_id), SurveyProperties)
+        assert props["usecaptcha"] == "E"
+
 
 @pytest.mark.integration_test
 def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subtests):

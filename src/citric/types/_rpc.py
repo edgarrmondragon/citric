@@ -797,8 +797,43 @@ class SurveyProperties(TypedDict, total=False):
     assessments: YesNo
     """Whether the survey uses assessments."""
 
-    usecaptcha: YesNo
-    """Whether the survey uses CAPTCHA."""
+    usecaptcha: Literal[
+        "A",
+        "B",
+        "C",
+        "D",
+        "X",
+        "R",
+        "S",
+        "N",
+        "E",
+        "F",
+        "G",
+        "H",
+        "I",
+        "J",
+        "K",
+        "L",
+        "M",
+        "O",
+        "P",
+        "T",
+        "U",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+    ]
+    """Where the survey uses CAPTCHA.
+
+    Each code combines the settings for survey access, registration, and saving and
+    loading responses. For example, ``A`` enables all of them, ``N`` none of them, and
+    ``E`` inherits all of them. See `SurveyUseCaptcha.php
+    <https://github.com/LimeSurvey/LimeSurvey/blob/f1a0baf/application/models/services/SurveyUseCaptcha.php>`_
+    for the other codes.
+    """
 
     usetokens: YesNo
     """Whether the survey uses tokens."""
