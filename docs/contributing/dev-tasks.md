@@ -49,7 +49,7 @@ docker compose -p pytest<pid> down -v
 
 ## Fix or add fields in a typed dictionary
 
-The TypedDicts in `src/citric/types.py` describe what LimeSurvey returns. The integration tests validate real responses against them with {py:func}`typeguard.check_type`, for example:
+The TypedDicts in `src/citric/types/` (`_rpc.py` for the RPC API and `rest.py` for the REST API) describe what LimeSurvey returns. The integration tests validate real responses against them with {py:func}`typeguard.check_type`, for example:
 
 ```python
 survey_props = check_type(client.get_survey_properties(survey_id), SurveyProperties)

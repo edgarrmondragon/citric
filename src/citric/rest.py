@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from typing import IO, Literal, Self
 
     from citric.transport.protocol import HTTPResponse, HTTPTransport
-    from citric.types import (
+    from citric.types.rest import (
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
         RESTStatisticsPage,

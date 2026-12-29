@@ -17,7 +17,7 @@ from typeguard import check_type
 
 from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
-from citric.types import (
+from citric.types.rest import (
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,

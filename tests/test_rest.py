@@ -24,7 +24,7 @@ from citric.rest import (
     _encode_params,  # ruff: ignore[import-private-name]
     _MultipartBody,  # ruff: ignore[import-private-name]
 )
-from citric.types import RESTSurveyFilesPage, RESTSurveyResponsesPage
+from citric.types.rest import RESTSurveyFilesPage, RESTSurveyResponsesPage
 
 if sys.version_info >= (3, 12):
     from typing import override
