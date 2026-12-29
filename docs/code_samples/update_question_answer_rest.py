@@ -10,7 +10,7 @@ from __future__ import annotations
 from citric.rest import RESTClient
 
 client = RESTClient(
-    "https://example.com/rest/v1",
+    "https://example.com",
     "your_username",
     "your_password",
 )
@@ -18,7 +18,7 @@ client = RESTClient(
 survey_id = 142423
 
 # Get survey details
-survey = client.get_survey_details(survey_id)
+survey = client.surveys.get(survey_id)
 print(f"Survey ID: {survey['sid']}. Active? {survey['active']}")
 
 # Inspect question 247 to find answer IDs
@@ -77,6 +77,6 @@ operations = [
 ]
 
 
-result = client.patch_survey(survey_id, operations)
+result = client.surveys.patch(survey_id, operations)
 print(f"Operations applied: {result['operationsApplied']}")  # Operations applied: 1
 # end example
