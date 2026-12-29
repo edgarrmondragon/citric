@@ -21,3 +21,9 @@
 | `GET /rest/v1/i18n/{lang}` | [Yes](citric.rest.RESTI18n.get) |
 | `GET /rest/v1/i18n-refresh-languages/{lang}` | [Yes](citric.rest.RESTI18n.get_languages) |
 | `POST /rest/v1/i18n-missing` | [Yes](citric.rest.RESTI18n.add_missing) |
+| `GET /rest/v1/site-settings` | [Yes](citric.RESTClient.get_site_settings) |
+| `GET /rest/v1/user` | [Yes](citric.rest.RESTUsers.list_) |
+| `GET /rest/v1/user-detail/{user_id}` | [Yes](citric.rest.RESTUsers.get) |
+| `GET /rest/v1/user-permissions` | [Yes](citric.rest.RESTUsers.get_permissions) |
+| `GET /rest/v1/user-setting/{name}` | [Yes](citric.rest.RESTUsers.get_setting) |
+| `POST /rest/v1/user-setting` | [Yes](citric.rest.RESTUsers.set_setting) |

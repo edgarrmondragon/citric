@@ -22,6 +22,7 @@ from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
 from citric.types.rest import (
     RESTLanguage,
+    RESTSiteSettings,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,
@@ -32,6 +33,9 @@ from citric.types.rest import (
     RESTSurveyResponsesPage,
     RESTSurveyResponsesPatchResult,
     RESTTranslations,
+    RESTUser,
+    RESTUserDetail,
+    RESTUserPermissions,
     RESTVersionInfo,
 )
 from tests.fixtures import fieldname_from_question
@@ -373,6 +377,71 @@ def test_get_survey_groups(rest_client: RESTClient):
     """Test getting the survey groups."""
     groups = check_type(rest_client.get_survey_groups(), RESTSurveyGroupList)
     assert groups["surveyGroups"]
+
+
+@pytest.mark.integration_test
+def test_get_site_settings(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting the site settings."""
+    settings = check_type(rest_client.get_site_settings(), RESTSiteSettings)
+    assert settings["siteName"]
+
+    if server_version >= semver.Version(6, 9, 0):  # pragma: no branch
+        assert settings["languages"]["es"]["rtl"] is False
+        assert settings["dateFormats"]["6"]["phpdate"] == "Y-m-d"
+
+
+@pytest.mark.integration_test
+def test_users(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting all users and the details of one."""
+    user = check_type(rest_client.users.list_(), list[RESTUser])[0]
+
+    if server_version < semver.Version(6, 10, 4):  # pragma: no cover
+        pytest.skip("REST user details require LimeSurvey 6.10.4")
+
+    detail = check_type(rest_client.users.get(user["uid"]), RESTUserDetail)
+    assert detail["name"] == user["name"]
+
+    with pytest.raises(LimeSurveyApiError, match="USER_NOT_FOUND"):
+        rest_client.users.get(999999)
+
+
+@pytest.mark.integration_test
+def test_user_permissions(
+    rest_client: RESTClient,
+    server_version: semver.Version,
+    survey_id: int,
+):
+    """Test getting the permissions of the authenticated user."""
+    if server_version < semver.Version(6, 17, 0):  # pragma: no cover
+        pytest.skip("REST user permissions require LimeSurvey 6.17.0")
+
+    result = check_type(rest_client.users.get_permissions(), RESTUserPermissions)
+    assert result["permissions"]["global"]["superadmin"]["read"] is True
+    assert "effective" not in result["permissions"]
+
+    result = check_type(
+        rest_client.users.get_permissions(survey_id),
+        RESTUserPermissions,
+    )
+    if server_version >= semver.Version(7, 5, 0):
+        assert result["permissions"]["effective"]["surveyRead"] is True
+    if server_version >= semver.Version(7, 16, 0):
+        assert result["permissionsHash"]
+
+
+@pytest.mark.integration_test
+def test_user_settings(rest_client: RESTClient, server_version: semver.Version):
+    """Test setting and getting settings of the authenticated user."""
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
+        pytest.skip("REST user settings require LimeSurvey 6.16.0")
+
+    name = f"citric_{uuid.uuid4().hex}"
+    with pytest.raises(LimeSurveyApiError, match="SETTING_NOT_FOUND"):
+        rest_client.users.get_setting(name)
+
+    for value in ("a b", ""):
+        rest_client.users.set_setting(name, value)
+        assert rest_client.users.get_setting(name) == value
 
 
 @pytest.mark.integration_test

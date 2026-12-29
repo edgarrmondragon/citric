@@ -726,6 +726,88 @@ def test_get_survey_groups(rest_client: RESTClient, httpserver: HTTPServer):
     assert rest_client.get_survey_groups() == {"surveyGroups": []}
 
 
+def test_get_site_settings(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the site settings."""
+    settings = {"siteName": "Test", "timezone": "UTC"}
+    httpserver.expect_request(
+        "/rest/v1/site-settings",
+        method="GET",
+    ).respond_with_json(settings)
+
+    assert rest_client.get_site_settings() == settings
+
+
+def test_users_list_and_get(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting all users and a single one."""
+    user = {"uid": 1, "name": "admin"}
+    httpserver.expect_request(
+        "/rest/v1/user",
+        method="GET",
+    ).respond_with_json({"users": [user]})
+    # Some versions of LimeSurvey wrap the details
+    for user_id, result in {1: user, 2: {"user": user}}.items():
+        httpserver.expect_request(
+            f"/rest/v1/user-detail/{user_id}",
+            method="GET",
+        ).respond_with_json(result)
+
+    assert rest_client.users.list_() == [user]
+    assert rest_client.users.get(1) == user
+    assert rest_client.users.get(2) == user
+
+
+@pytest.mark.parametrize(
+    ("survey_id", "query"),
+    [(None, {}), (123, {"surveyId": "123"})],
+)
+def test_users_get_permissions(
+    rest_client: RESTClient,
+    httpserver: HTTPServer,
+    survey_id: int | None,
+    query: dict[str, str],
+):
+    """Test getting permissions, turning empty lists into dictionaries."""
+    permission = {"superadmin": {"read": True}}
+
+    def handler(request: Request) -> Response:
+        assert request.args.to_dict() == query
+        result = {"permissions": {"global": permission, "survey": []}}
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/user-permissions",
+        method="GET",
+    ).respond_with_handler(handler)
+
+    assert rest_client.users.get_permissions(survey_id) == {
+        "permissions": {"global": permission, "survey": {}},
+    }
+
+
+def test_users_settings(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test setting and getting user settings, quoting their names."""
+
+    def set_setting(request: Request) -> Response:
+        assert request.form.to_dict() == {"settingName": "a/b", "settingValue": "x"}
+        return Response("true", content_type="application/json")
+
+    def get_setting(request: Request) -> Response:
+        assert request.environ["REQUEST_URI"].endswith("/a%2Fb")
+        return Response('"x"', content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/user-setting",
+        method="POST",
+    ).respond_with_handler(set_setting)
+    httpserver.expect_request(
+        "/rest/v1/user-setting/a/b",
+        method="GET",
+    ).respond_with_handler(get_setting)
+
+    rest_client.users.set_setting("a/b", "x")
+    assert rest_client.users.get_setting("a/b") == "x"
+
+
 def test_i18n_get(rest_client: RESTClient, httpserver: HTTPServer):
     """Test getting translations, which are returned in a list."""
     result = {"translations": {"Yes": "Sí", "error": "error"}, "languages": {}}
