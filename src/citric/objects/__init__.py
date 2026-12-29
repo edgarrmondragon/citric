@@ -7,12 +7,14 @@ __lazy_modules__ = {
     "citric.objects._question",
 }
 
+from ._group import GroupL10n, QuestionGroup
 from ._participant import Participant, to_yes_no
 from ._question import AnswerOption, Question, QuestionL10n
-from ._survey import QuestionGroup, Survey, SurveyL10n
+from ._survey import Survey, SurveyL10n
 
 __all__ = [
     "AnswerOption",
+    "GroupL10n",
     "Participant",
     "Question",
     "QuestionGroup",
