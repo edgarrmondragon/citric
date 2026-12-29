@@ -4,8 +4,10 @@
 
 import pathlib
 import tomllib
+import typing
 from importlib.metadata import version
 
+import pytest
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -34,6 +36,14 @@ def test_python_classifiers() -> None:
     )
     requires_python = SpecifierSet(data["project"]["requires-python"])
     assert all(v in requires_python for v in versions)
+
+
+@pytest.mark.parametrize("name", citric.types.rest.__all__)
+def test_rest_types_resolvable(name: str) -> None:
+    """Test that the annotations of the REST types can be resolved at runtime."""
+    rest_type = getattr(citric.types.rest, name)
+    for type_ in typing.get_args(rest_type) or (rest_type,):
+        assert typing.get_type_hints(type_)
 
 
 def test_rest_types_reexported() -> None:
