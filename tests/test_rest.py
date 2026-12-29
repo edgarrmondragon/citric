@@ -542,6 +542,44 @@ def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
     ]
 
 
+def test_surveys_get_template(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the template of a survey, in its base language or another one."""
+    path = "/rest/v1/survey-template/12345"
+    httpserver.expect_request(path, method="GET").respond_with_json(
+        {"title": "Test", "subtitle": "", "template": "<html>"},
+    )
+    httpserver.expect_request(
+        path,
+        method="POST",
+        json={"language": "es"},
+    ).respond_with_json({"template": "<html lang='es'>"})
+
+    assert rest_client.surveys.get_template(12345) == {
+        "title": "Test",
+        "subtitle": "",
+        "template": "<html>",
+    }
+    assert rest_client.surveys.get_template(12345, language="es") == {
+        "template": "<html lang='es'>",
+    }
+
+
+@pytest.mark.parametrize("template", [{}, False, None])
+def test_surveys_get_template_error(
+    rest_client: RESTClient,
+    httpserver: HTTPServer,
+    template: object,
+):
+    """Test failures to render the template are raised, even if the request succeeds."""
+    httpserver.expect_request(
+        "/rest/v1/survey-template/12345",
+        method="GET",
+    ).respond_with_json({"title": "Test", "template": template})
+
+    with pytest.raises(LimeSurveyApiError, match="could not be retrieved"):
+        rest_client.surveys.get_template(12345)
+
+
 def test_responses_filter_set(rest_client: RESTClient, httpserver: HTTPServer):
     """Test listing and exporting responses with a filter set."""
     filter_set: list[RESTResponseFilter] = [

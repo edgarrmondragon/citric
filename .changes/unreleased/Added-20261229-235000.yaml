@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.surveys.get_template` to get the rendered page of a survey. Requires LimeSurvey 6.6.0 or later
+time: 2026-12-29T23:50:00.000000Z
+custom:
+    Issue: "1903"

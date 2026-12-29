@@ -57,6 +57,7 @@ __all__ = [
     "RESTSurveyResponsesPatchExceptionError",
     "RESTSurveyResponsesPatchResult",
     "RESTSurveyResponsesPatchValidationError",
+    "RESTSurveyTemplate",
     "RESTTranslations",
     "RESTUser",
     "RESTUserDetail",
@@ -1438,3 +1439,19 @@ RESTResponseFilter: TypeAlias = (
 
 .. version-added:: NEXT_VERSION
 """
+
+
+class RESTSurveyTemplate(TypedDict):
+    """The rendered page of a survey, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    template: str
+    """HTML of the page."""
+
+    title: NotRequired[str]
+    """Title of the survey. Omitted if the survey doesn't have the language."""
+
+    subtitle: NotRequired[str | None]
+    """Description of the survey. Omitted if the survey doesn't have the language."""
