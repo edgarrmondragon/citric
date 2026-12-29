@@ -24,7 +24,11 @@ from citric.rest import (
     _encode_params,  # ruff: ignore[import-private-name]
     _MultipartBody,  # ruff: ignore[import-private-name]
 )
-from citric.types import RESTSurveyFilesPage, RESTSurveyResponsesPage
+from citric.types.rest import (
+    RESTResponseFilter,
+    RESTSurveyFilesPage,
+    RESTSurveyResponsesPage,
+)
 
 if sys.version_info >= (3, 12):
     from typing import override
@@ -456,6 +460,49 @@ def test_import_survey(rest_client: RESTClient, httpserver: HTTPServer):
     assert result == {"newsid": 12345}
 
 
+def test_upload_image(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test uploading an image, sending the content type of its extension."""
+    uploads: list[tuple[str | None, str | None, bytes]] = []
+    result = {
+        "success": True,
+        "uploadResultMessage": "File logo.png uploaded",
+        "uploaded": {
+            "filePath": "/logo.png",
+            "previewUrl": "http://localhost/logo.png",
+        },
+    }
+
+    def handler(request: Request) -> Response:
+        upload = request.files["file"]
+        uploads.append((upload.filename, upload.content_type, upload.read()))
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/file-upload-survey-image/12345",
+        method="POST",
+    ).respond_with_handler(handler)
+
+    for filename in ("logo.png", "logo"):
+        file = io.BytesIO(b"content")
+        assert rest_client.surveys.upload_image(12345, filename, file) == result
+
+    assert uploads == [
+        ("logo.png", "image/png", b"content"),
+        ("logo", "application/octet-stream", b"content"),
+    ]
+
+
+def test_upload_image_rejected(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test a rejected image raises an error, even if the request succeeds."""
+    httpserver.expect_request(
+        "/rest/v1/file-upload-survey-image/12345",
+        method="POST",
+    ).respond_with_json({"success": False, "uploadResultMessage": "Not an image"})
+
+    with pytest.raises(LimeSurveyApiError, match="Not an image"):
+        rest_client.surveys.upload_image(12345, "logo.png", io.BytesIO(b"content"))
+
+
 def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
     """Test getting survey responses, only sending the given options."""
     bodies: list[dict] = []
@@ -495,6 +542,29 @@ def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
     ]
 
 
+def test_responses_filter_set(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test listing and exporting responses with a filter set."""
+    filter_set: list[RESTResponseFilter] = [
+        {"source": "question", "qid": 1, "text": "foo"},
+        {"source": "surveyData", "join": "or", "field": "id", "numberMin": 2},
+        {"source": "participant", "attribute": "email", "value": "@example.com"},
+    ]
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="POST",
+        json={"filterSet": filter_set},
+    ).respond_with_json({"responses": []})
+    httpserver.expect_request(
+        "/rest/v1/survey-responses-export/12345",
+        method="POST",
+        json={"type": "csv", "filterSet": filter_set},
+    ).respond_with_data(b"id")
+
+    result = rest_client.responses.list_(12345, filter_set=filter_set)
+    assert result == {"responses": []}
+    assert rest_client.responses.export(12345, filter_set=filter_set) == b"id"
+
+
 def test_get_survey_responses_overloads(
     rest_client: RESTClient,
     httpserver: HTTPServer,
@@ -519,7 +589,7 @@ def test_get_survey_responses_overloads(
     )
 
     def get_page(
-        unnest_files: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+        unnest_files: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
     ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage:
         return rest_client.get_survey_responses(12345, unnest_files=unnest_files)
 
@@ -527,6 +597,53 @@ def test_get_survey_responses_overloads(
         get_page(unnest_files=False),
         RESTSurveyResponsesPage | RESTSurveyFilesPage,
     )
+
+
+def test_responses_list_overloads(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test the return type of `responses.list_` for each `unnest_files` type."""
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="POST",
+    ).respond_with_json({})
+
+    assert_type(rest_client.responses.list_(12345), RESTSurveyResponsesPage)
+    assert_type(
+        rest_client.responses.list_(12345, unnest_files=True),
+        RESTSurveyFilesPage,
+    )
+
+
+def test_patch_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test patching survey responses, passing through the operation errors."""
+    operations = [
+        {
+            "entity": "response",
+            "op": "update",
+            "id": 1,
+            "props": {"submitdate": "2026-01-01 00:00:00"},
+        },
+        {"entity": "response", "op": "delete", "id": 2},
+    ]
+    result = {
+        "operationsApplied": 1,
+        "exceptionErrors": [
+            {
+                "error": "Response not found",
+                "code": 0,
+                "entity": "response",
+                "id": "2",
+                "op": "delete",
+                "context": {"id": "12345"},
+            },
+        ],
+    }
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="PATCH",
+        json={"patch": operations},
+    ).respond_with_json(result)
+
+    assert rest_client.responses.patch(12345, operations) == result
 
 
 def test_export_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
@@ -636,6 +753,145 @@ def test_get_survey_groups(rest_client: RESTClient, httpserver: HTTPServer):
     assert rest_client.get_survey_groups() == {"surveyGroups": []}
 
 
+def test_get_site_settings(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the site settings."""
+    settings = {"siteName": "Test", "timezone": "UTC"}
+    httpserver.expect_request(
+        "/rest/v1/site-settings",
+        method="GET",
+    ).respond_with_json(settings)
+
+    assert rest_client.get_site_settings() == settings
+
+
+def test_users_list_and_get(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting all users and a single one."""
+    user = {"uid": 1, "name": "admin"}
+    httpserver.expect_request(
+        "/rest/v1/user",
+        method="GET",
+    ).respond_with_json({"users": [user]})
+    # Some versions of LimeSurvey wrap the details
+    for user_id, result in {1: user, 2: {"user": user}}.items():
+        httpserver.expect_request(
+            f"/rest/v1/user-detail/{user_id}",
+            method="GET",
+        ).respond_with_json(result)
+
+    assert rest_client.users.list_() == [user]
+    assert rest_client.users.get(1) == user
+    assert rest_client.users.get(2) == user
+
+
+@pytest.mark.parametrize(
+    ("survey_id", "query"),
+    [(None, {}), (123, {"surveyId": "123"})],
+)
+def test_users_get_permissions(
+    rest_client: RESTClient,
+    httpserver: HTTPServer,
+    survey_id: int | None,
+    query: dict[str, str],
+):
+    """Test getting permissions, turning empty lists into dictionaries."""
+    permission = {"superadmin": {"read": True}}
+
+    def handler(request: Request) -> Response:
+        assert request.args.to_dict() == query
+        result = {"permissions": {"global": permission, "survey": []}}
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/user-permissions",
+        method="GET",
+    ).respond_with_handler(handler)
+
+    assert rest_client.users.get_permissions(survey_id) == {
+        "permissions": {"global": permission, "survey": {}},
+    }
+
+
+def test_users_settings(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test setting and getting user settings, quoting their names."""
+
+    def set_setting(request: Request) -> Response:
+        assert request.form.to_dict() == {"settingName": "a/b", "settingValue": "x"}
+        return Response("true", content_type="application/json")
+
+    def get_setting(request: Request) -> Response:
+        assert request.environ["REQUEST_URI"].endswith("/a%2Fb")
+        return Response('"x"', content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/user-setting",
+        method="POST",
+    ).respond_with_handler(set_setting)
+    httpserver.expect_request(
+        "/rest/v1/user-setting/a/b",
+        method="GET",
+    ).respond_with_handler(get_setting)
+
+    rest_client.users.set_setting("a/b", "x")
+    assert rest_client.users.get_setting("a/b") == "x"
+
+
+def test_i18n_get(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting translations, which are returned in a list."""
+    result = {"translations": {"Yes": "Sí", "error": "error"}, "languages": {}}
+    httpserver.expect_request(
+        "/rest/v1/i18n/es",
+        method="GET",
+    ).respond_with_json([result])
+
+    assert rest_client.i18n.get("es") == result
+
+
+def test_i18n_get_error(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test errors loading translations are raised, even if the request succeeds."""
+    error = {"error": "Translation file not found.", "path": "/zz.mo"}
+    httpserver.expect_request(
+        "/rest/v1/i18n/zz",
+        method="GET",
+    ).respond_with_json([{"translations": error, "languages": {}}])
+
+    with pytest.raises(LimeSurveyApiError, match="Translation file not found"):
+        rest_client.i18n.get("zz")
+
+
+def test_i18n_get_languages(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the supported languages, quoting the language code."""
+    result = {"es": {"description": "Spanish"}}
+
+    def handler(request: Request) -> Response:
+        assert request.environ["REQUEST_URI"].endswith("/a%2Fb")
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/i18n-refresh-languages/a/b",
+        method="GET",
+    ).respond_with_handler(handler)
+
+    assert rest_client.i18n.get_languages("a/b") == result
+
+
+def test_i18n_add_missing(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test reporting missing translations, raising an error if they aren't saved."""
+    messages = {
+        "foo": "Translation keys saved: foo. ",
+        "bar": "Error: Failed to update translations.",
+    }
+    for key, message in messages.items():
+        httpserver.expect_request(
+            "/rest/v1/i18n-missing",
+            method="POST",
+            json={"keys": [key]},
+        ).respond_with_json({"message": message})
+
+    assert rest_client.i18n.add_missing(["foo"]) == messages["foo"]
+    with pytest.raises(LimeSurveyApiError, match="Failed to update"):
+        rest_client.i18n.add_missing(["bar"])
+
+
 def test_make_request_json_and_multipart(rest_client: RESTClient):
     """Test a request can't have both a JSON and a multipart body."""
     with pytest.raises(ValueError, match="can't be combined"):
@@ -659,6 +915,12 @@ def test_multipart_body_rejects_line_breaks_in_field_name():
     """Line breaks in field names are rejected."""
     with pytest.raises(ValueError, match="Invalid multipart"):
         _MultipartBody({"a\nb": "x"}, {})
+
+
+def test_multipart_body_rejects_line_breaks_in_content_type():
+    """Line breaks in content types are rejected."""
+    with pytest.raises(ValueError, match="Invalid multipart"):
+        _MultipartBody({}, {"file": ("a.png", b"", "image/png\r\nX-Foo: bar")})
 
 
 def test_multipart_body_file_shrinks_while_streaming():

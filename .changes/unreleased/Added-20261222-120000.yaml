@@ -1,0 +1,5 @@
+kind: Added
+body: Add a `map_question_codes` parameter to `Client.add_response`, `Client.add_responses`, `Client.update_response` and `Client.update_responses`. Set it to `False` when the response keys are already column names, to skip requesting the survey questions
+time: 2026-12-22T12:00:00.000000Z
+custom:
+    Issue: "1926"

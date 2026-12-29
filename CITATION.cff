@@ -5,7 +5,7 @@ authors:
   given-names: "Edgar"
   orcid: "https://orcid.org/0000-0002-4182-0385"
 title: "Citric"
-version: "3.0.0"
+version: "3.1.0"
 doi: 10.5281/zenodo.10216279
-date-released: 2026-11-10
+date-released: 2026-12-17
 url: "https://github.com/edgarrmondragon/citric"

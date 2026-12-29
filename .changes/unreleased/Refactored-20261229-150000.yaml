@@ -1,0 +1,5 @@
+kind: Refactored
+body: Move the types for the REST API to `citric.types.rest`. They can still be imported from `citric.types`
+time: 2026-12-29T15:00:00.000000Z
+custom:
+    Issue: "1896"

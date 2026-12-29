@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 import sys
@@ -88,6 +89,16 @@ def test_export_timeline(client: Client):
     }
 
 
+def test_list_response_exports():
+    """The method takes no parameters other than the session key."""
+    transport = _RecordingTransport()
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        client.list_response_exports()
+
+    params = transport.params[transport.methods.index("list_response_exports")]
+    assert params == [SESSION_KEY]
+
+
 def test_invite_participants_unknown_status(client: Client):
     """Test invite_participants client method."""
     with pytest.raises(RuntimeError, match="Could not determine invitation status"):
@@ -144,6 +155,58 @@ def test_lazy_connect():
     client.close()
     assert transport.methods == ["get_session_key", "release_session_key"]
     assert client.session.closed
+
+
+class _ExportTransport(_RecordingTransport):
+    @override
+    def request(
+        self,
+        *args: Any,
+        data: str | bytes | Iterable[bytes] | None = None,
+        **kwargs: Any,
+    ) -> _Response:
+        response = super().request(*args, data=data, **kwargs)
+        if self.methods[-1] == "export_responses_by_token":
+            response.data["result"] = base64.b64encode(DUMMY_FILE_CONTENTS).decode()
+        return response
+
+
+def test_export_responses_by_token_fields():
+    """The fields are sent where export_responses_by_token expects them."""
+    transport = _ExportTransport()
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        content = client.export_responses(1, token="T00000", fields=["token"])
+
+    assert content == DUMMY_FILE_CONTENTS
+    params = transport.params[transport.methods.index("export_responses_by_token")]
+    assert params == [
+        SESSION_KEY,
+        1,
+        "json",
+        "T00000",
+        None,
+        "all",
+        "code",
+        "short",
+        ["token"],
+    ]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"from_response_id": 1},
+        {"to_response_id": 2},
+        {"additional_options": {"convertY": True}},
+    ],
+)
+def test_export_responses_by_token_unsupported_params(
+    client: Client,
+    kwargs: dict[str, Any],
+):
+    """Parameters that export_responses_by_token doesn't take are rejected."""
+    with pytest.raises(ValueError, match="not supported when exporting responses"):
+        client.export_responses(1, token="T00000", **kwargs)
 
 
 def test_close_without_connecting():
@@ -286,3 +349,120 @@ def test_session_is_closed_if_transport_close_fails():
 
     assert session.closed
     assert session.key is None
+
+
+FIELDMAP = {
+    "id": {"fieldname": "id", "qid": "", "aid": "", "title": ""},
+    # The code of this question looks like the column of another one
+    "Q34": {"qid": 34, "aid": "", "title": "Q12"},
+    # The code of this question is also the code of a subquestion
+    "Q35": {"qid": 35, "aid": "", "title": "SQ001"},
+    "Q36_S37": {"qid": 36, "aid": "SQ001", "title": "MULTI"},
+    "Q36_Cother": {"qid": 36, "aid": "other", "title": "MULTI"},
+    "Q38_S39": {"qid": 38, "aid": "SQ001", "title": "ARRAY"},
+    "Q40_S41_S42": {"qid": 40, "aid": "SQ001_SQ002", "title": "GRID"},
+    "Q43_S44#0": {
+        "qid": 43,
+        "aid": "SQ001",
+        "title": "DUAL",
+        "scale": "Scale 1",
+        "scale_id": 0,
+    },
+    "Q43_S44#1": {
+        "qid": 43,
+        "aid": "SQ001",
+        "title": "DUAL",
+        "scale": "Scale 2",
+        "scale_id": 1,
+    },
+    # Ranking questions don't have an `aid` in the field of the question itself
+    "Q45": {"qid": 45, "title": "RANK"},
+    "Q45_S46": {"qid": 45, "aid": 1, "title": "RANK"},
+}
+
+
+class _ResponsesTransport(_RecordingTransport):
+    @override
+    def request(
+        self,
+        *args: Any,
+        data: str | bytes | Iterable[bytes] | None = None,
+        **kwargs: Any,
+    ) -> _Response:
+        response = super().request(*args, data=data, **kwargs)
+        match self.methods[-1]:
+            case "get_fieldmap":
+                response.data["result"] = FIELDMAP
+            case "add_response":
+                response.data["result"] = "1"
+            case "update_response":
+                response.data["result"] = True
+        return response
+
+
+@pytest.mark.parametrize(
+    ("method", "rpc_method", "many"),
+    [
+        pytest.param("add_response", "add_response", False, id="add_response"),
+        pytest.param("add_responses", "add_response", True, id="add_responses"),
+        pytest.param("update_response", "update_response", False, id="update_response"),
+        pytest.param(
+            "update_responses", "update_response", True, id="update_responses"
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    ("kwargs", "requests_fieldmap", "column"),
+    [
+        pytest.param({}, True, "Q34", id="default"),
+        pytest.param({"map_question_codes": True}, True, "Q34", id="codes"),
+        pytest.param({"map_question_codes": False}, False, "Q12", id="columns"),
+    ],
+)
+def test_map_question_codes(
+    *,
+    method: str,
+    rpc_method: str,
+    many: bool,
+    kwargs: dict[str, bool],
+    requests_fieldmap: bool,
+    column: str,
+):
+    """Column names are sent as they are, without requesting the fieldmap."""
+    transport = _ResponsesTransport()
+    response = {"id": 1, "Q12": "A"}
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        getattr(client, method)(1, [response, response] if many else response, **kwargs)
+
+    calls = [
+        params
+        for name, params in zip(transport.methods, transport.params, strict=True)
+        if name == rpc_method
+    ]
+    assert calls == [[SESSION_KEY, 1, {"id": 1, column: "A"}]] * (2 if many else 1)
+    assert transport.methods.count("get_fieldmap") == int(requests_fieldmap)
+
+
+@pytest.mark.parametrize(
+    ("key", "column"),
+    [
+        pytest.param("SQ001", "Q35", id="question"),
+        pytest.param("MULTI[SQ001]", "Q36_S37", id="subquestion"),
+        pytest.param("MULTI[other]", "Q36_Cother", id="other"),
+        pytest.param("ARRAY[SQ001]", "Q38_S39", id="repeated_subquestion"),
+        pytest.param("GRID[SQ001_SQ002]", "Q40_S41_S42", id="two_dimensions"),
+        pytest.param("DUAL[SQ001][1]", "Q43_S44#0", id="first_scale"),
+        pytest.param("DUAL[SQ001][2]", "Q43_S44#1", id="second_scale"),
+        pytest.param("RANK[1]", "Q45_S46", id="rank"),
+        pytest.param("token", "token", id="not_a_question"),
+        pytest.param("Q36_S37", "Q36_S37", id="column"),
+    ],
+)
+def test_map_subquestion_codes(key: str, column: str):
+    """Question and subquestion codes are converted to column names."""
+    transport = _ResponsesTransport()
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        client.add_response(1, {key: "A"})
+
+    params = transport.params[transport.methods.index("add_response")]
+    assert params == [SESSION_KEY, 1, {column: "A"}]

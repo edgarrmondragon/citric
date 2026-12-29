@@ -37,9 +37,8 @@ nox.options.reuse_venv = "yes"
 package = "citric"
 
 python_versions = [
-    *nox.project.python_versions(PYPROJECT),
-    "3.14t",
-    "3.15t",
+    *nox.project.python_versions(PYPROJECT, free_threaded=False),
+    "3.16t",
 ]
 
 
@@ -94,7 +93,8 @@ def typing(session: nox.Session) -> None:
 @nox.session(name="docs-build", python=DOCS_PYTHON)
 def docs_build(session: nox.Session) -> None:
     """Build the documentation."""
-    session.install(".", "-r=requirements/docs.requirements.txt")
+    session.install("-r=requirements/pylock.docs.toml")
+    session.install(".")
     shutil.rmtree("build", ignore_errors=True)
 
     cmd = [

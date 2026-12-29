@@ -26,20 +26,20 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Literal, overload
 
 from citric import enums
+from citric.exceptions import LimeSurveyStatusError
 from citric.session import Session, _check_result_status
 from citric.transport._constants import DEFAULT_TIMEOUT
 from citric.transport._default import _transport_or_default
 from citric.transport.protocol import HTTPTransport  # ruff: ignore[typing-only-first-party-import]
 
 if TYPE_CHECKING:
-    from collections.abc import Generator, Iterable, Mapping, Sequence
+    from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
     from os import PathLike
     from types import TracebackType
     from typing import Self, Unpack
 
     from citric import types
     from citric.objects import Participant
-    from citric.types import MailOutcome
 
 __all__ = [
     "Client",
@@ -179,7 +179,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         self.__server_version = None
         self.session.close()
 
-    def _get_rpc_session(  # ruff: ignore[no-self-use]
+    def _get_rpc_session(  # ruff: ignore[unused-self]
         self,
         *,
         url: str,
@@ -452,53 +452,61 @@ class Client:  # ruff: ignore[too-many-public-methods]
             participant_ids,
         )
 
-    def _get_question_mapping(
-        self,
-        survey_id: int,
-    ) -> dict[str, types.QuestionsListElement]:
-        """Get question mapping.
+    def _get_column_mapping(self, survey_id: int) -> dict[str, str]:
+        """Map question codes to the names of the response table columns.
+
+        The codes have the same format as the ones LimeSurvey uses when exporting
+        responses, e.g. ``G01Q01`` or ``G01Q01[SQ001]``.
+
+        https://github.com/LimeSurvey/LimeSurvey/blob/7086c4d5c774f365531661584e228e2b1af508ad/application/helpers/viewHelper.php#L155
 
         Args:
             survey_id: Survey ID.
 
         Returns:
-            Question mapping.
+            Mapping of question codes to column names.
         """
-        return {q["title"]: q for q in self.list_questions(survey_id)}
+        mapping: dict[str, str] = {}
+        for column, field in self.get_fieldmap(survey_id).items():
+            # Skip fields that don't belong to a question, like `id` or `token`
+            if not field.get("qid"):
+                continue
 
-    def _fieldname_from_question(self, question: types.QuestionsListElement) -> str:
-        return (
-            f"Q{question['qid']}"
-            if self.server_version.major >= 7  # ruff: ignore[magic-value-comparison]
-            else f"{question['sid']}X{question['gid']}X{question['qid']}"
-        )
+            code = field["title"]
+            if aid := field.get("aid"):
+                code += f"[{aid}]"
+            # Only dual scale arrays have a scale label
+            if field.get("scale"):
+                code += f"[{int(field['scale_id']) + 1}]"
+            mapping[code] = column
 
-    def _map_response_keys(
+        return mapping
+
+    def _prepare_responses(
         self,
-        response_data: Mapping[str, Any],
-        question_mapping: dict[str, types.QuestionsListElement],
-    ) -> dict[str, Any]:
-        """Convert response keys to LimeSurvey's internal representation.
-
-        In LimeSurvey 7+, the key format changed from '<SID>X<GID>X<QID>' to
-        'Q<QID>'.
+        survey_id: int,
+        responses: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool,
+    ) -> Iterator[dict[str, Any]]:
+        """Convert responses to the format LimeSurvey expects.
 
         Args:
-            response_data: The response mapping.
-            question_mapping: A mapping of question titles to question dictionaries.
+            survey_id: Survey the responses belong to.
+            responses: Iterable of survey responses.
+            map_question_codes: Whether to convert question codes to column names. No
+                requests are made if ``False``.
 
-        Returns:
-            A new dictionary with the keys mapped to the Q-style or <SID>X<GID>X<QID>
-            format.
+        Yields:
+            Responses with column names as keys.
         """
-        return {
-            (
-                self._fieldname_from_question(question_mapping[key])
-                if key in question_mapping
-                else key
-            ): value
-            for key, value in response_data.items()
-        }
+        if not map_question_codes:
+            yield from map(dict, responses)
+            return
+
+        columns = self._get_column_mapping(survey_id)
+        for response_data in responses:
+            yield {columns.get(key, key): val for key, val in response_data.items()}
 
     def add_group(self, survey_id: int, title: str, description: str = "") -> int:
         """Add a new empty question group to a survey.
@@ -534,48 +542,85 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return int(self.session.add_response(survey_id, response_data))
 
-    def add_response(self, survey_id: int, response_data: Mapping[str, Any]) -> int:
+    def add_response(
+        self,
+        survey_id: int,
+        response_data: Mapping[str, Any],
+        *,
+        map_question_codes: bool = True,
+    ) -> int:
         """Add a single response to a survey.
 
         Args:
             survey_id: Survey to add the response to.
             response_data: Single response as a mapping.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             ID of the new response.
 
         .. versionadded:: 0.0.1
+
+        .. versionadded:: NEXT_VERSION
+           The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
-        # Transform question codes to the format LimeSurvey expects
-        questions = self._get_question_mapping(survey_id)
-        data = self._map_response_keys(response_data, questions)
+        (data,) = self._prepare_responses(
+            survey_id,
+            [response_data],
+            map_question_codes=map_question_codes,
+        )
         return self._add_response(survey_id, data)
 
     def add_responses(
         self,
         survey_id: int,
         responses: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool = True,
     ) -> list[int]:
         """Add multiple responses to a survey.
 
         Args:
             survey_id: Survey to add the response to.
             responses: Iterable of survey responses.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             IDs of the new responses.
 
         .. versionadded:: 0.0.1
-        """
-        ids = []
-        questions = self._get_question_mapping(survey_id)
-        for response in responses:
-            data = self._map_response_keys(response, questions)
-            response_id = self._add_response(survey_id, data)
-            ids.append(response_id)
-        return ids
 
-    def update_response(self, survey_id: int, response_data: dict[str, Any]) -> bool:
+        .. versionadded:: NEXT_VERSION
+           The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
+        """
+        return [
+            self._add_response(survey_id, data)
+            for data in self._prepare_responses(
+                survey_id,
+                responses,
+                map_question_codes=map_question_codes,
+            )
+        ]
+
+    def update_response(
+        self,
+        survey_id: int,
+        response_data: dict[str, Any],
+        *,
+        map_question_codes: bool = True,
+    ) -> bool:
         """Update a response.
 
         Calls :rpc_method:`update_response`.
@@ -583,15 +628,70 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             survey_id: Survey to update the response in.
             response_data: Response data to update.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
 
         Returns:
             True if the response was updated, False otherwise.
 
         .. versionadded:: 0.2.0
+
+        .. versionadded:: NEXT_VERSION
+           The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
         """
-        questions = self._get_question_mapping(survey_id)
-        data = self._map_response_keys(response_data, questions)
+        (data,) = self._prepare_responses(
+            survey_id,
+            [response_data],
+            map_question_codes=map_question_codes,
+        )
         return self.session.update_response(survey_id, data)
+
+    def update_responses(
+        self,
+        survey_id: int,
+        responses_data: Iterable[Mapping[str, Any]],
+        *,
+        map_question_codes: bool = True,
+    ) -> list[bool | LimeSurveyStatusError]:
+        """Update multiple responses.
+
+        Args:
+            survey_id: Survey to update the responses in.
+            responses_data: Iterable of responses data to update.
+            map_question_codes: Whether to convert question codes in the response keys,
+                like ``G01Q01`` or ``G01Q01[SQ001]`` for subquestions, to column names,
+                which requires requesting the survey's fieldmap. Set to ``False`` if the
+                keys are already column names, as returned by :meth:`get_fieldmap`, to
+                skip that request.
+
+        Returns:
+            A list of values being True if the response was updated, False
+            otherwise, or a LimeSurveyStatusError if risen.
+
+        .. versionadded:: 3.1.0
+
+        .. versionadded:: NEXT_VERSION
+           The ``map_question_codes`` parameter.
+        .. versionchanged:: NEXT_VERSION
+           Subquestion codes like ``G01Q01[SQ001]`` are converted to column names.
+        """
+        results: list[bool | LimeSurveyStatusError] = []
+        for data in self._prepare_responses(
+            survey_id,
+            responses_data,
+            map_question_codes=map_question_codes,
+        ):
+            try:
+                result = self.session.update_response(survey_id, data)
+            except LimeSurveyStatusError as err:
+                result = err
+            results.append(result)
+        return results
 
     def copy_survey(
         self,
@@ -741,7 +841,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return self.session.delete_survey(survey_id)
 
-    def export_responses(  # ruff: ignore[too-many-arguments]
+    def export_responses(  # ruff: ignore[too-many-parameters]
         self,
         survey_id: int,
         *,
@@ -776,6 +876,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Returns:
             Content bytes of exported to file.
 
+        Raises:
+            ValueError: If ``token`` is combined with ``from_response_id``,
+                ``to_response_id`` or ``additional_options``, which LimeSurvey
+                doesn't support when exporting responses by token.
+
         .. versionadded:: 0.0.1
 
         .. versionchanged:: 0.0.2
@@ -783,6 +888,11 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 1.4.0
            The ``additional_options`` parameter.
+
+        .. versionchanged:: 3.1.0
+           The ``fields`` parameter is now honored when exporting by token, and
+           unsupported parameters raise a :py:class:`ValueError` instead of being
+           sent in the wrong position.
         """
         if token is None:
             return base64.b64decode(
@@ -800,6 +910,19 @@ class Client:  # ruff: ignore[too-many-public-methods]
                 ),
             )
 
+        # export_responses_by_token doesn't take a response ID range or additional
+        # options, so passing them would shift `fields` out of place
+        if (
+            from_response_id is not None
+            or to_response_id is not None
+            or additional_options is not None
+        ):
+            msg = (
+                "from_response_id, to_response_id and additional_options are not "
+                "supported when exporting responses by token"
+            )
+            raise ValueError(msg)
+
         return base64.b64decode(
             self.session.export_responses_by_token(
                 survey_id,
@@ -809,10 +932,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
                 enums.SurveyCompletionStatus(completion_status),
                 enums.HeadingType(heading_type),
                 enums.ResponseType(response_type),
-                from_response_id,
-                to_response_id,
                 fields,
-                additional_options,
             ),
         )
 
@@ -829,7 +949,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         to_response_id: int | None = None,
         fields: Sequence[str] | None = None,
         additional_options: types.ExportAdditionalOptions | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> list[types.ResponseData]:
         """Export responses represented as dictionaries.
 
         Calls :rpc_method:`export_responses`.
@@ -851,7 +971,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
 
         Raises:
-            ValueError: If the received JSON has not the expected structure
+            ValueError: If the received JSON has not the expected structure, or if
+                ``token`` is combined with ``from_response_id``, ``to_response_id``
+                or ``additional_options``.
 
         .. versionadded:: 2.2.2
         """
@@ -876,7 +998,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
 
         return dict_responses["responses"]
 
-    def save_responses(  # ruff: ignore[too-many-arguments]
+    def save_responses(  # ruff: ignore[too-many-parameters]
         self,
         filename: PathLike[str],
         survey_id: int,
@@ -897,7 +1019,9 @@ class Client:  # ruff: ignore[too-many-public-methods]
         Args:
             filename: Target file path.
             survey_id: Survey from which responses should be exported.
-            token: Optional participant token to get responses for.
+            token: Optional participant token to get responses for. Can't be
+                combined with ``from_response_id``, ``to_response_id`` or
+                ``additional_options``.
             file_format: Type of export. One of PDF, CSV, XLS, DOC or JSON.
             language: Export responses made to this language version of the survey.
             completion_status: Incomplete, complete or all.
@@ -1753,6 +1877,21 @@ class Client:  # ruff: ignore[too-many-public-methods]
         """
         return self.session.list_quotas(survey_id)
 
+    def list_response_exports(self) -> list[types.ResponseExportFormat]:
+        """Get the available response export formats.
+
+        Calls :rpc_method:`list_response_exports`.
+
+        This includes the formats provided by plugins installed on the server.
+
+        Returns:
+            List of response export formats, sorted by type.
+
+        .. versionadded:: NEXT_VERSION
+        .. minlimesurvey:: 7.12.0
+        """
+        return self.session.list_response_exports()
+
     def list_surveys(
         self,
         username: str | None = None,
@@ -2040,7 +2179,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         survey_id: int,
         *,
         override_all_conditions: Mapping[str, Any] | None = None,
-    ) -> MailOutcome:
+    ) -> types.MailOutcome:
         """Send e-mails to registered participants in a survey.
 
         Calls :rpc_method:`mail_registered_participants`.
@@ -2078,7 +2217,7 @@ class Client:  # ruff: ignore[too-many-public-methods]
         max_reminders: int | None = None,
         token_ids: Sequence[int] | None = None,
         continue_on_error: bool = False,
-    ) -> MailOutcome:
+    ) -> types.MailOutcome:
         """Send a reminder to participants in a survey.
 
         Calls :rpc_method:`remind_participants`.

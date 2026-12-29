@@ -61,6 +61,7 @@ nitpick_ignore = {
     ("py:class", "citric.types.Result"),
     ("py:class", "Result"),
     ("py:class", "YesNo"),
+    ("py:obj", "_FileMetadataBase"),
     ("py:class", "T"),
     ("py:obj", "T"),
 }
@@ -138,8 +139,12 @@ def linkcode_resolve(domain: str, info: dict) -> str | None:
         return None
     if not info["module"]:
         return None
-    filename = info["module"].replace(".", "/")
-    return f"https://github.com/edgarrmondragon/citric/tree/main/src/{filename}.py"
+    path = Path("src", *info["module"].split("."))
+    if (Path(__file__).parent.parent / path).is_dir():
+        path /= "__init__.py"
+    else:
+        path = path.with_suffix(".py")
+    return f"https://github.com/edgarrmondragon/citric/blob/main/{path.as_posix()}"
 
 
 # -- Options for Napoleon --------------------------------------------------------------
@@ -155,6 +160,7 @@ autoapi_options = [
     "members",
     "undoc-members",
     "show-inheritance",
+    "inherited-members",
     "show-module-summary",
     "special-members",
     "imported-members",
@@ -181,13 +187,41 @@ redirects = {
 }
 
 
-# ruff: disable[unused-function-argument]
+# Keys that newer LimeSurvey versions no longer return. They are kept in the types
+# for older servers, but not documented.
+REMOVED_MEMBERS = {
+    # LimeSurvey 7.15.0 only returns the public owner fields in survey details
+    # TODO(edgarrmondragon): Remove these entries along with the fields in
+    # citric.types.rest.RESTSurveyOwner
+    # https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248
+    f"citric.types.rest.RESTSurveyOwner.{key}"
+    for key in (
+        "parentId",
+        "lang",
+        "htmlEditorMode",
+        "templateEditorMode",
+        "questionSelectorMode",
+        "dateFormat",
+        "lastLogin",
+        "created",
+        "modified",
+        "userStatus",
+    )
+} | {
+    # LimeSurvey 7.12.0 only returns the path and preview URL of uploaded images
+    "citric.types.rest.RESTSurveyImage.fileUrl",
+    "citric.types.rest.RESTSurveyImage.previewPath",
+    "citric.types.rest.RESTSurveyImageUploadResult.allFilesInDir",
+}
+
+
+# ruff: disable[unused-function-parameter]
 def skip_member_filter(
     app: Sphinx,
     what: str,
     name: str,
     obj: Any,  # ruff: ignore[any-type]
-    skip: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+    skip: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
     options: Any,  # ruff: ignore[any-type]
 ) -> bool | None:
     """Filter autoapi members.
@@ -204,12 +238,15 @@ def skip_member_filter(
     Returns:
         Whether to skip the member.
     """
-    if name in {"citric.client", "citric.rest"}:
+    # Re-exported from citric.types.rest, where they are documented
+    if name.startswith("citric.types.REST"):
+        skip = True
+    if name in {"citric.client", "citric.rest.RESTClient"} or name in REMOVED_MEMBERS:
         skip = True
     return skip
 
 
-# ruff: enable[unused-function-argument]
+# ruff: enable[unused-function-parameter]
 
 
 def setup(sphinx: Sphinx) -> None:

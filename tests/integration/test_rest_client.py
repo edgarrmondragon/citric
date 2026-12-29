@@ -5,31 +5,56 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
+import io
+import json
 import operator
+import uuid
 from typing import TYPE_CHECKING
 
 import pytest
+import requests
 import semver
 from typeguard import check_type
 
 from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
-from citric.types import (
+from citric.types.rest import (
+    RESTLanguage,
+    RESTResponseFilter,
+    RESTSiteSettings,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,
     RESTSurveyDetail,
     RESTSurveyGroupList,
+    RESTSurveyImageUploadResult,
     RESTSurveyImportResult,
     RESTSurveyResponsesPage,
+    RESTSurveyResponsesPatchResult,
+    RESTTranslations,
+    RESTUser,
+    RESTUserDetail,
+    RESTUserPermissions,
     RESTVersionInfo,
 )
+from tests.fixtures import fieldname_from_question
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from faker import Faker
+
     from citric import Client
+    from citric.types import QuestionsListElement
+
+
+# A 1x1 image
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA"
+    "AABJRU5ErkJggg=="
+)
 
 
 @pytest.fixture(scope="module")
@@ -99,6 +124,34 @@ def test_import_survey(
 
 
 @pytest.mark.integration_test
+def test_upload_image(
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test uploading an image to a survey."""
+    if server_version < semver.Version(6, 10, 4):  # pragma: no cover
+        pytest.skip("Uploading survey images requires LimeSurvey 6.10.4")
+
+    result = check_type(
+        rest_client.surveys.upload_image(survey_id, "logo.png", io.BytesIO(PNG)),
+        RESTSurveyImageUploadResult,
+    )
+    assert result["uploaded"]["filePath"].endswith(f"/{survey_id}/images/logo.png")
+
+    # The image is served from the returned path
+    response = requests.get(
+        f"{rest_client.url}{result['uploaded']['filePath']}",
+        timeout=10,
+    )
+    response.raise_for_status()
+    assert response.content == PNG
+
+    with pytest.raises(LimeSurveyApiError, match="not a supported image format"):
+        rest_client.surveys.upload_image(survey_id, "logo.png", io.BytesIO(b"text"))
+
+
+@pytest.mark.integration_test
 def test_get_survey_responses(
     client: Client,
     rest_client: RESTClient,
@@ -119,9 +172,249 @@ def test_get_survey_responses(
     assert len(result["responses"]) == 1
     assert result["_meta"]["pagination"]["totalItems"] == 1
 
-    # No file upload question in the survey, so asking for files is a bad request
+    # Field names in the `fields` parameter don't match the names in the response
+    with pytest.raises(LimeSurveyApiError, match="No valid fields requested"):
+        _ = check_type(
+            rest_client.get_survey_responses(
+                survey_id,
+                page_size=10,
+                fields=["submitDate"],
+            ),
+            RESTSurveyResponsesPage,
+        )
+
+    result = check_type(
+        rest_client.get_survey_responses(
+            survey_id,
+            page_size=10,
+            fields=["submitdate"],
+        ),
+        RESTSurveyResponsesPage,
+    )
+    assert len(result["responses"]) == 1
+    assert set(result["responses"][0]) - {"submitdate"}, (
+        "The `fields` parameter is respected, update this test and the "
+        "`RESTSurveyResponsesPage` type"
+    )
+
+    # Files can only be listed for a file upload column
     with pytest.raises(LimeSurveyApiError):
         rest_client.get_survey_responses(survey_id, fields=["id"], unnest_files=True)
+
+
+@pytest.mark.integration_test
+def test_survey_responses_filter_set(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+    subtests: pytest.Subtests,
+):
+    """Test filtering survey responses by question, survey data and participant."""
+    if server_version < semver.Version(7, 9, 0):
+        pytest.skip("Filter sets require LimeSurvey 7.9.0")
+
+    questions = {q["title"]: q for q in client.list_questions(survey_id)}
+    text, choice = questions["G01Q01"], questions["G01Q02"]
+    client.activate_survey(survey_id)
+    client.activate_tokens(survey_id)
+    client.add_participants(
+        survey_id,
+        participant_data=[
+            {
+                "email": f"{name}@example.com",
+                "firstname": name,
+                "lastname": "Test",
+                "token": name,
+            }
+            for name in ("ana", "bob")
+        ],
+        create_tokens=False,
+    )
+
+    def add(answer: str, code: str, date: str, token: str) -> int:
+        return client.add_response(
+            survey_id,
+            {
+                fieldname_from_question(client, text): answer,
+                fieldname_from_question(client, choice): code,
+                "submitdate": f"{date} 12:00:00",
+                "token": token,
+            },
+        )
+
+    first = add("black coffee", "1", "2026-01-01", "ana")
+    second = add("green tea", "2", "2026-02-01", "bob")
+    third = add("iced coffee", "3", "2026-03-01", "bob")
+
+    coffee: RESTResponseFilter = {
+        "source": "question",
+        "qid": text["qid"],
+        "text": "coffee",
+    }
+    codes: RESTResponseFilter = {
+        "source": "question",
+        "qid": choice["qid"],
+        "answerCodes": ["2", "3"],
+    }
+    dates: RESTResponseFilter = {
+        "source": "surveyData",
+        "field": "submitdate",
+        "dateFrom": "2026-02-01",
+        "dateTo": "2026-02-01",
+    }
+    only_first: RESTResponseFilter = {
+        "source": "surveyData",
+        "join": "or",
+        "field": "id",
+        "numberMin": first,
+        "numberMax": first,
+    }
+    incomplete: RESTResponseFilter = {
+        "source": "surveyData",
+        "field": "completed",
+        "included": "incomplete",
+    }
+    participant: RESTResponseFilter = {
+        "source": "participant",
+        "attribute": "email",
+        "value": "ana@",
+    }
+    cases: dict[str, tuple[list[RESTResponseFilter], set[int]]] = {
+        "text": ([coffee], {first, third}),
+        "answer codes": ([codes], {second, third}),
+        "dates": ([dates], {second}),
+        "and": ([coffee, codes], {third}),
+        "or": ([coffee, codes, only_first], {first, third}),
+        "incomplete": ([incomplete], set()),
+        "participant": ([participant], {first}),
+        # Ignored by LimeSurvey, because it doesn't have a value to match
+        "no value": (
+            [{"source": "question", "qid": text["qid"]}],
+            {first, second, third},
+        ),
+    }
+    for name, (filter_set, expected) in cases.items():
+        with subtests.test(msg=name):
+            page = rest_client.responses.list_(survey_id, filter_set=filter_set)
+            assert {response["id"] for response in page["responses"]} == expected
+
+    content = rest_client.responses.export(survey_id, filter_set=[coffee])
+    assert b"iced coffee" in content
+    assert b"green tea" not in content
+
+    # Questions from other surveys are rejected
+    with pytest.raises(LimeSurveyApiError, match="999999"):
+        rest_client.responses.list_(
+            survey_id,
+            filter_set=[{"source": "question", "qid": 999999, "text": "coffee"}],
+        )
+
+
+@pytest.mark.integration_test
+def test_patch_survey_responses(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test updating and deleting survey responses."""
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
+        pytest.skip("Patching REST survey responses requires LimeSurvey 6.16.0")
+
+    client.activate_survey(survey_id)
+    kept = client.add_response(survey_id, {"submitdate": "2026-01-01 00:00:00"})
+    deleted = client.add_response(survey_id, {"submitdate": "2026-01-01 00:00:00"})
+
+    result = check_type(
+        rest_client.responses.patch(
+            survey_id,
+            [
+                {
+                    "entity": "response",
+                    "op": "update",
+                    "id": kept,
+                    "props": {"submitdate": "2026-02-03 04:05:06"},
+                },
+                {"entity": "response", "op": "delete", "id": deleted},
+            ],
+        ),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result == {"operationsApplied": 2}
+
+    responses = client.export_responses_dict(survey_id)
+    assert [response["id"] for response in responses] == [kept]
+    assert responses[0]["submitdate"] == "2026-02-03 04:05:06"
+
+    # Failed operations don't fail the request
+    result = check_type(
+        rest_client.responses.patch(
+            survey_id,
+            [
+                {"entity": "response", "op": "delete", "id": deleted},
+                {"entity": "response", "op": "delete", "id": ""},
+            ],
+        ),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result["exceptionErrors"][0]["error"] == "Response not found"
+    assert result["exceptionErrors"][0]["id"] == str(deleted)
+    assert result["validationErrors"][0]["systemErrors"] == ["No entity id provided"]
+
+
+@pytest.mark.integration_test
+def test_patch_survey_responses_delete_files(
+    client: Client,
+    rest_client: RESTClient,
+    file_upload_question: QuestionsListElement,
+    server_version: semver.Version,
+    faker: Faker,
+):
+    """Test deleting the files uploaded in a survey response."""
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
+        pytest.skip("Patching REST survey responses requires LimeSurvey 6.16.0")
+
+    survey_id = file_upload_question["sid"]
+    fieldname = fieldname_from_question(client, file_upload_question)
+
+    contents = {"file1.zip": faker.zip(), "file2.zip": faker.zip()}
+    uploads = [
+        client.upload_file_object(survey_id, fieldname, name, io.BytesIO(content))
+        for name, content in contents.items()
+    ]
+    response_id = client.add_response(
+        survey_id,
+        {fieldname: json.dumps(uploads)},
+        map_question_codes=False,
+    )
+    files = client.get_uploaded_file_objects(survey_id, response_id=response_id)
+    assert {f["meta"]["name"]: f["content"].read() for f in files} == contents
+
+    operations = [{"entity": "response-file", "op": "delete", "id": response_id}]
+    result = check_type(
+        rest_client.responses.patch(survey_id, operations),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result == {"operationsApplied": 1}
+
+    # The files are gone, but the response still lists them
+    with pytest.raises(LimeSurveyStatusError, match="Could not find uploaded files"):
+        client.get_uploaded_files(survey_id, response_id=response_id)
+
+    [response] = json.loads(client.export_responses(survey_id))["responses"]
+    assert [f["name"] for f in json.loads(response["G02Q03"])] == [
+        "file1.zip (deleted)",
+        "file2.zip (deleted)",
+    ]
+
+    # There are no files left to delete
+    result = check_type(
+        rest_client.responses.patch(survey_id, operations),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result["operationsApplied"] == 0
+    assert result["exceptionErrors"][0]["error"] == "Could not delete response file"
 
 
 @pytest.mark.integration_test
@@ -194,6 +487,98 @@ def test_get_survey_groups(rest_client: RESTClient):
     """Test getting the survey groups."""
     groups = check_type(rest_client.get_survey_groups(), RESTSurveyGroupList)
     assert groups["surveyGroups"]
+
+
+@pytest.mark.integration_test
+def test_get_site_settings(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting the site settings."""
+    settings = check_type(rest_client.get_site_settings(), RESTSiteSettings)
+    assert settings["siteName"]
+
+    if server_version >= semver.Version(6, 9, 0):  # pragma: no branch
+        assert settings["languages"]["es"]["rtl"] is False
+        assert settings["dateFormats"]["6"]["phpdate"] == "Y-m-d"
+
+
+@pytest.mark.integration_test
+def test_users(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting all users and the details of one."""
+    user = check_type(rest_client.users.list_(), list[RESTUser])[0]
+
+    if server_version < semver.Version(6, 10, 4):  # pragma: no cover
+        pytest.skip("REST user details require LimeSurvey 6.10.4")
+
+    detail = check_type(rest_client.users.get(user["uid"]), RESTUserDetail)
+    assert detail["name"] == user["name"]
+
+    with pytest.raises(LimeSurveyApiError, match="USER_NOT_FOUND"):
+        rest_client.users.get(999999)
+
+
+@pytest.mark.integration_test
+def test_user_permissions(
+    rest_client: RESTClient,
+    server_version: semver.Version,
+    survey_id: int,
+):
+    """Test getting the permissions of the authenticated user."""
+    if server_version < semver.Version(6, 17, 0):  # pragma: no cover
+        pytest.skip("REST user permissions require LimeSurvey 6.17.0")
+
+    result = check_type(rest_client.users.get_permissions(), RESTUserPermissions)
+    assert result["permissions"]["global"]["superadmin"]["read"] is True
+    assert "effective" not in result["permissions"]
+
+    result = check_type(
+        rest_client.users.get_permissions(survey_id),
+        RESTUserPermissions,
+    )
+    if server_version >= semver.Version(7, 5, 0):
+        assert result["permissions"]["effective"]["surveyRead"] is True
+    if server_version >= semver.Version(7, 16, 0):
+        assert result["permissionsHash"]
+
+
+@pytest.mark.integration_test
+def test_user_settings(rest_client: RESTClient, server_version: semver.Version):
+    """Test setting and getting settings of the authenticated user."""
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
+        pytest.skip("REST user settings require LimeSurvey 6.16.0")
+
+    name = f"citric_{uuid.uuid4().hex}"
+    with pytest.raises(LimeSurveyApiError, match="SETTING_NOT_FOUND"):
+        rest_client.users.get_setting(name)
+
+    for value in ("a b", ""):
+        rest_client.users.set_setting(name, value)
+        assert rest_client.users.get_setting(name) == value
+
+
+@pytest.mark.integration_test
+def test_i18n(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting translations and languages, and reporting missing translations."""
+    if server_version < semver.Version(6, 15, 0):  # pragma: no cover
+        pytest.skip("REST translations require LimeSurvey 6.15.0")
+
+    result = check_type(rest_client.i18n.get("es"), RESTTranslations)
+    assert result["translations"]["Spanish"] == "Español"
+
+    with pytest.raises(LimeSurveyApiError, match="Translation file not found"):
+        rest_client.i18n.get("zz")
+
+    languages = check_type(
+        rest_client.i18n.get_languages("es"),
+        dict[str, RESTLanguage],
+    )
+    assert languages == result["languages"]
+    assert languages["ar"]["rtl"] is True
+    # Some versions of LimeSurvey ignore the requested language
+    assert languages["es"]["description"] in {"Spanish", "Español"}
+
+    text = f"Citric test {uuid.uuid4()}"
+    message = rest_client.i18n.add_missing([text, "Spanish"])
+    assert f"saved: {text}." in message
+    assert "already exist: Spanish." in message
 
 
 @pytest.mark.integration_test

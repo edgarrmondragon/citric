@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 def to_yes_no(*, value: bool) -> YesNo:
-    """Convert boolean to yes/no string."""  # ruff: ignore[docstring-missing-returns]
+    """Convert boolean to yes/no string."""  # ruff: ignore[missing-docstring-returns-section]
     return "Y" if value else "N"
 
 

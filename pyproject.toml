@@ -6,7 +6,7 @@ requires = [
 
 [project]
 name = "citric"
-version = "3.0.0"
+version = "3.1.0"
 description = "A client to the LimeSurvey Remote Control API 2, written in modern Python."
 readme = "README.md"
 keywords = [
@@ -111,10 +111,9 @@ typing = [
 
 [tool.uv]
 required-version = ">=0.13.1"
-preview = true
 
 [tool.ruff]
-required-version = ">=0.16"
+required-version = ">=0.17.8"
 line-length = 88
 src = [
   "docs",
@@ -204,22 +203,22 @@ per-file-ignores."docs/notebooks/*" = [
 per-file-ignores."src/*" = [
   "PD", # pandas-vet
 ]
-per-file-ignores."src/citric/types.py" = [
+per-file-ignores."src/citric/types/*.py" = [
   "TC", # type-checking
 ]
 per-file-ignores."tests/*" = [
   "assert",
   "complex-structure",
-  "docstring-missing-returns",
-  "docstring-missing-yields",
-  "hardcoded-password-func-arg",
+  "hardcoded-password-argument",
   "hardcoded-password-string",
   "magic-value-comparison",
-  "missing-return-type-undocumented-public-function",
-  "no-self-use",
+  "missing-docstring-returns-section",
+  "missing-docstring-yields-section",
+  "missing-return-annotation-for-public-function",
   "private-member-access",
-  "unused-function-argument",
-  "unused-method-argument",
+  "unused-function-parameter",
+  "unused-method-parameter",
+  "unused-self",
 ]
 unfixable = [
   "ERA", # Don't remove commented out code
@@ -260,6 +259,8 @@ table_format = "long"
 
 [tool.typos]
 [tool.typos.default]
+extend-words.astroid = "astroid"  # https://pypi.org/project/astroid/
+extend-words.certifi = "certifi"  # https://pypi.org/project/certifi/
 extend-words.erronous = "erronous"  # This is a typo in a LimeSurvey API field name
 extend-words.intoto = "intoto"  # https://in-toto.io/
 
@@ -296,6 +297,9 @@ addopts = [
 ]
 filterwarnings = [
   "error",
+  # TODO(edgarrmondragon): remove this
+  # https://github.com/agronholm/typeguard/pull/702
+  "once:'tempfile._TemporaryFileWrapper' is deprecated:DeprecationWarning",
 ]
 junit_suite_name = "citric"
 log_cli_level = "INFO"
@@ -326,7 +330,7 @@ package = [
 [tool.coverage.report]
 precision = 2
 omit = [
-  "src/citric/types.py",
+  "src/citric/types/*.py",
 ]
 exclude_also = [
   "if (t\\.)?TYPE_CHECKING:",

@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.responses`, which groups the operations on survey responses. The new `RESTClient.responses.patch` updates and deletes responses, and deletes their uploaded files, and requires LimeSurvey 6.16.0 or later. `RESTClient.responses.list_` and `RESTClient.responses.export` do the same as `RESTClient.get_survey_responses` and `RESTClient.export_survey_responses`, which are still available
+time: 2026-12-29T12:00:00.000000Z
+custom:
+    Issue: "1901"

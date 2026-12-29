@@ -39,12 +39,20 @@ from citric.objects import Participant
 from citric.transport.urllib3 import Urllib3Transport
 from citric.types import (
     CPDBParticipantImportResult,
+    GroupProperties,
     LanguageProperties,
     PartialLanguageProperties,
     QuestionProperties,
+    QuotaListElement,
+    QuotaProperties,
+    ResponseData,
+    ResponseExportFormat,
     SurveyListElement,
     SurveyProperties,
+    SurveySummary,
+    UserDetails,
 )
+from tests.fixtures import fieldname_from_question
 
 if sys.version_info >= (3, 12):
     from typing import override
@@ -94,7 +102,7 @@ def assert_status_error(
 def participants(faker: Faker) -> list[ParticipantData]:
     """Create participants for a survey."""
     return [
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -102,7 +110,7 @@ def participants(faker: Faker) -> list[ParticipantData]:
             "attribute_1": "Dog person",
             "attribute_2": "Night owl",
         },
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -110,7 +118,7 @@ def participants(faker: Faker) -> list[ParticipantData]:
             "attribute_1": "Cat person",
             "attribute_2": "Early bird",
         },
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -142,7 +150,7 @@ def test_fieldmap(client: citric.Client, survey_id: int, subtests: pytest.Subtes
         with subtests.test(msg="test field", field=key):
             assert key == value["fieldname"]
             assert (
-                key == client._fieldname_from_question(value)
+                key == fieldname_from_question(client, value)
                 or not value["qid"]
                 or "_" in key
             )
@@ -271,7 +279,7 @@ def test_survey(
     assert survey_props["datestamp"] == "Y"
 
     surveys = check_type(client.list_surveys(), list[SurveyListElement])
-    matched = next(s for s in surveys if int(s["sid"]) == survey_id)
+    matched = next(s for s in surveys if s["sid"] == survey_id)
     assert matched["surveyls_title"] == NEW_SURVEY_NAME
 
     with subtests.test(msg="survey group ID"):
@@ -394,19 +402,25 @@ def test_group(client: citric.Client, server_version: semver.Version):
     )
 
     # Get group properties
-    group_props = client.get_group_properties(imported_group)
-    assert int(group_props["gid"]) == imported_group
-    assert int(group_props["sid"]) == survey_id
+    group_props = check_type(
+        client.get_group_properties(imported_group),
+        GroupProperties,
+    )
+    assert group_props["gid"] == imported_group
+    assert group_props["sid"] == survey_id
     assert group_props["group_name"] == "First Group"
     assert group_props["description"] == "<p>A new group</p>"
-    assert int(group_props["group_order"]) == 1
+    assert group_props["group_order"] == 1
 
-    group_props = client.get_group_properties(created_group)
-    assert int(group_props["gid"]) == created_group
-    assert int(group_props["sid"]) == survey_id
+    group_props = check_type(
+        client.get_group_properties(created_group),
+        GroupProperties,
+    )
+    assert group_props["gid"] == created_group
+    assert group_props["sid"] == survey_id
     assert group_props["group_name"] == "Second Group"
     assert group_props["description"] == "A new group"
-    assert int(group_props["group_order"]) == 2
+    assert group_props["group_order"] == 2
 
     questions = sorted(
         client.list_questions(survey_id, imported_group),
@@ -420,8 +434,11 @@ def test_group(client: citric.Client, server_version: semver.Version):
     response = client.set_group_properties(created_group, group_order=1)
     assert response == {"group_order": True}
 
-    new_props = client.get_group_properties(created_group, settings=["group_order"])
-    assert int(new_props["group_order"]) == 1
+    new_props = check_type(
+        client.get_group_properties(created_group, settings=["group_order"]),
+        GroupProperties,
+    )
+    assert new_props["group_order"] == 1
 
     with assert_status_error(
         "Error: Invalid group ID",
@@ -483,7 +500,10 @@ def test_question(
 
     # Get question properties
     l10n_en = "en"
-    props = client.get_question_properties(question_id, language=l10n_en)
+    props = check_type(
+        client.get_question_properties(question_id, language=l10n_en),
+        QuestionProperties,
+    )
 
     # test language-specific question properties
     assert question_with_free_text.l10ns[l10n_en].question == props["question"]
@@ -499,9 +519,9 @@ def test_question(
         "language": l10n_en,
     }
 
-    assert int(props["gid"]) == group_id
-    assert int(props["qid"]) == question_id
-    assert int(props["sid"]) == survey_id
+    assert props["gid"] == group_id
+    assert props["qid"] == question_id
+    assert props["sid"] == survey_id
     assert props["type"] == enums.QuestionType.LONG_FREE_TEXT
     assert props["title"] == question_with_free_text.title
     assert props["mandatory"] == "N"
@@ -680,7 +700,11 @@ def test_import_question_with_attributes(
 
     question_id = client.import_question(q.to_lsq(), survey_id, group_id)
 
-    props = client.get_question_properties(question_id, settings=["attributes"])
+    props = check_type(
+        client.get_question_properties(question_id, settings=["attributes"]),
+        QuestionProperties,
+    )
+    assert isinstance(props["attributes"], dict)
     assert props["attributes"]["cssclass"] == css_class
 
 
@@ -709,18 +733,18 @@ def test_quota(
     )
 
     # List quotas
-    quotas = client.list_quotas(survey_id)
+    quotas = check_type(client.list_quotas(survey_id), list[QuotaListElement])
     assert len(quotas) == 1
-    assert int(quotas[0]["id"]) == quota_id
+    assert quotas[0]["id"] == quota_id
 
     # Get quota properties
     client.activate_survey(survey_id)
-    props = client.get_quota_properties(quota_id)
-    assert int(props["id"]) == quota_id
+    props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+    assert props["id"] == quota_id
     assert props["name"] == "Test Quota"
-    assert int(props["qlimit"]) == 100
-    assert int(props["active"]) == 1
-    assert int(props["action"]) == enums.QuotaAction.TERMINATE.integer_value
+    assert props["qlimit"] == 100
+    assert props["active"] == 1
+    assert props["action"] == enums.QuotaAction.TERMINATE.integer_value
 
     # Language-specific quota properties
     with subtests.test(msg="language-specific quota properties"):
@@ -729,8 +753,8 @@ def test_quota(
         assert props["quotals_urldescrip"] == "Learn more"
 
     with subtests.test(msg="completeCount"):
-        props = client.get_quota_properties(quota_id)
-        assert int(props["completeCount"]) == 0
+        props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+        assert props["completeCount"] == 0
 
     # Set quota properties
     response = client.set_quota_properties(quota_id, qlimit=150)
@@ -762,8 +786,8 @@ def test_quota(
 def test_add_quota(client: citric.Client, survey_id: int, action: enums.QuotaAction):
     """Test adding a quota."""
     quota_id = client.add_quota(survey_id, "Test Quota", 100, action=action)
-    props = client.get_quota_properties(quota_id)
-    assert int(props["action"]) == action.integer_value
+    props = check_type(client.get_quota_properties(quota_id), QuotaProperties)
+    assert props["action"] == action.integer_value
 
 
 @pytest.mark.integration_test
@@ -926,7 +950,7 @@ def test_list_participants_with_conditions(
     """Test list_participants with conditions."""
     tokens = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     participants: list[ParticipantData] = [
-        {  # type: ignore[typeddict-unknown-key]
+        {  # type: ignore[typeddict-item]
             "email": faker.email(domain="example.com"),
             "firstname": faker.first_name(),
             "lastname": faker.last_name(),
@@ -1049,6 +1073,87 @@ def responses() -> list[dict]:
 
 
 @pytest.mark.integration_test
+def test_responses_column_names(client: citric.Client, survey_id: int):
+    """Test adding and updating responses using column names."""
+    client.activate_survey(survey_id)
+    client.set_survey_properties(survey_id, alloweditaftercompletion="Y")
+    column = next(
+        name
+        for name, field in client.get_fieldmap(survey_id).items()
+        if field.get("title") == "G01Q01"
+    )
+
+    with patch.object(client, "get_fieldmap") as mock_get_fieldmap:
+        first = client.add_response(
+            survey_id, {column: "One"}, map_question_codes=False
+        )
+        second, third = client.add_responses(
+            survey_id,
+            [{column: "Two"}, {column: "Three"}],
+            map_question_codes=False,
+        )
+        assert client.update_response(
+            survey_id,
+            {"id": first, column: "New one"},
+            map_question_codes=False,
+        )
+        assert client.update_responses(
+            survey_id,
+            [{"id": second, column: "New two"}],
+            map_question_codes=False,
+        ) == [True]
+        mock_get_fieldmap.assert_not_called()
+
+    exported = json.loads(client.export_responses(survey_id))["responses"]
+    assert {int(r["id"]): r["G01Q01"] for r in exported} == {
+        first: "New one",
+        second: "New two",
+        third: "Three",
+    }
+
+
+@pytest.mark.integration_test
+def test_responses_subquestion_codes(
+    client: citric.Client,
+    survey_with_question_answers: int,
+):
+    """Test adding and updating responses using subquestion codes."""
+    survey_id = survey_with_question_answers
+
+    # Request the fieldmap before adding a question, to check it's not outdated later
+    assert "SQ001" not in client._get_column_mapping(survey_id)
+
+    # A question can have the same code as the subquestions of other questions
+    group_id = client.list_groups(survey_id)[0]["gid"]
+    question = citric.objects.Question(
+        title="SQ001",
+        type=enums.QuestionType.LONG_FREE_TEXT,
+        l10ns={"en": citric.objects.QuestionL10n(question="Same code")},
+    )
+    client.import_question(question.to_lsq(), survey_id, group_id)
+
+    client.activate_survey(survey_id)
+    client.set_survey_properties(survey_id, alloweditaftercompletion="Y")
+
+    # Both `Q01` and `Q02` have a subquestion `SQ001`
+    answers = {
+        "SQ001": "Some text",
+        "Q01[SQ001]": "Y",
+        "Q01[SQ003]": "Y",
+        "Q02[SQ001]": "AO01",
+        "Q02[SQ002]": "AO02",
+    }
+    response_id = client.add_response(survey_id, answers)
+    (exported,) = json.loads(client.export_responses(survey_id))["responses"]
+    assert exported == IsPartialDict(answers)
+
+    changes = {"SQ001": "Other text", "Q02[SQ001]": "AO03"}
+    assert client.update_response(survey_id, {"id": response_id, **changes})
+    (exported,) = json.loads(client.export_responses(survey_id))["responses"]
+    assert exported == IsPartialDict({**answers, **changes})
+
+
+@pytest.mark.integration_test
 def test_responses(  # ruff:ignore[too-many-statements]
     client: citric.Client,
     server_version: semver.VersionInfo,
@@ -1072,6 +1177,11 @@ def test_responses(  # ruff:ignore[too-many-statements]
     responses[2]["G01Q01"] = "New long text 3"
     assert client.update_response(survey_id, responses[2]) is True
 
+    responses[1]["G01Q02"] = "6"
+    responses[2]["G01Q01"] = "New new long text 3"
+    responses[2]["G02Q04"] = "N"
+    assert client.update_responses(survey_id, responses[1:3]) == [True, True]
+
     with io.BytesIO() as file, io.TextIOWrapper(file, encoding="utf-8-sig") as textfile:
         file.write(client.export_responses(survey_id, file_format="csv"))
         file.seek(0)
@@ -1089,12 +1199,18 @@ def test_responses(  # ruff:ignore[too-many-statements]
         file.seek(0)
         reader = csv.DictReader(textfile, delimiter=";")
         row = next(reader)
-        assert row["G01Q01"] == "New long text 3"
+        assert row["G01Q01"] == "New new long text 3"
         assert not row["G01Q02"]
         assert row["token"] == "T00002"
 
     # Export existing response works
     client.export_responses(survey_id, token="T00000")
+
+    with subtests.test(msg="Export selected fields by token"):
+        json_data = json.loads(
+            client.export_responses(survey_id, token="T00002", fields=["token"]),
+        )
+        assert json_data["responses"] == [{"token": "T00002"}]
 
     with subtests.test(msg="Convert Y to 'true' and N to 'false'"):
         json_responses = client.export_responses(
@@ -1130,9 +1246,13 @@ def test_responses(  # ruff:ignore[too-many-statements]
 
     # Export responses as dictionaries
     with subtests.test(msg="Export responses as dictionaries"):
-        dict_responses = client.export_responses_dict(survey_id)
+        dict_responses = check_type(
+            client.export_responses_dict(survey_id, fields=["submitdate"]),
+            list[ResponseData],
+        )
 
         assert len(dict_responses) == 3
+        assert all(set(resp) == {"submitdate"} for resp in dict_responses)
 
         with (
             patch.object(client, "export_responses", return_value='{"test": []}'),
@@ -1173,6 +1293,13 @@ def test_responses(  # ruff:ignore[too-many-statements]
         error_code="ERR_NOT_FOUND",
     ):
         client.update_response(survey_id, responses[0])
+
+    result = client.update_responses(survey_id, responses[0:2])
+
+    assert len(result) == 2
+    assert isinstance(result[0], LimeSurveyStatusError)
+    assert result[0].args[0].startswith("No matching Response")
+    assert result[1] is True
 
 
 @pytest.mark.integration_test
@@ -1218,9 +1345,8 @@ def test_summary(
             participant_data=participants,
             create_tokens=False,
         )
-        summary = client.get_summary(survey_id)
-        assert summary is not None
-        assert int(summary["token_count"]) == 2
+        summary = check_type(client.get_summary(survey_id), SurveySummary)
+        assert summary["token_count"] == 2
         assert "completed_responses" not in summary
         assert client.get_summary_stat(survey_id, "token_count") == 2
 
@@ -1234,32 +1360,10 @@ def test_summary(
     with subtests.test(msg="With responses"):
         client.activate_survey(survey_id)
         client.add_responses(survey_id, responses)
-        summary = client.get_summary(survey_id)
-        assert summary is not None
-        assert int(summary["completed_responses"]) == 3
-        assert int(summary["incomplete_responses"]) == 0
+        summary = check_type(client.get_summary(survey_id), SurveySummary)
+        assert summary["completed_responses"] == 3
+        assert summary["incomplete_responses"] == 0
         assert client.get_summary_stat(survey_id, "completed_responses") == 3
-
-
-@pytest.fixture
-def file_upload_question(
-    client: citric.Client,
-    survey_id: int,
-) -> QuestionsListElement:
-    """Create a file upload question."""
-    client.activate_survey(survey_id)
-    groups = client.list_groups(survey_id)
-    group = next(filter(lambda g: g["group_name"] == "Second Group", groups), None)
-    assert group is not None
-
-    questions = client.list_questions(survey_id, group["gid"])
-    question = next(
-        filter(lambda q: q["title"] == "G02Q03", questions),
-        None,
-    )
-    assert question is not None
-
-    return question
 
 
 def assert_uploaded_files(  # ruff: ignore[undocumented-public-function]
@@ -1299,11 +1403,11 @@ def test_response_files(  # ruff: ignore[too-many-locals]
     faker: Faker,
     server_version: semver.VersionInfo,
     subtests: pytest.Subtests,
-    by_response_id: bool,  # ruff: ignore[boolean-type-hint-positional-argument]
+    by_response_id: bool,  # ruff: ignore[boolean-annotated-positional-parameter]
 ) -> None:
     """Test response files."""
     token = "T00000"
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
 
     # Upload two files
     with io.BytesIO() as file:
@@ -1385,7 +1489,7 @@ def test_file_upload(
 
     sid = file_upload_question["sid"]
     filename = "upload.zip"
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
     result = client.upload_file(sid, fieldname, filepath, filename=filename)
     assert result["success"]
     assert result["size"] == pytest.approx(filepath.stat().st_size / 1000, rel=5e-2)
@@ -1407,7 +1511,7 @@ def test_file_upload_no_filename(
     filepath.write_bytes(faker.zip())
 
     sid = file_upload_question["sid"]
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
     result_no_filename = client.upload_file(sid, fieldname, filepath)
     assert result_no_filename["success"]
     assert result_no_filename["size"] == pytest.approx(
@@ -1433,7 +1537,7 @@ def test_file_upload_invalid_extension(
     filepath.write_bytes(faker.zip())
 
     sid = file_upload_question["sid"]
-    fieldname = client._fieldname_from_question(file_upload_question)
+    fieldname = fieldname_from_question(client, file_upload_question)
 
     with assert_status_error(
         "The extension abc is not valid\\. Valid extensions are: zip",
@@ -1583,13 +1687,16 @@ def test_users(
     all_users = client.list_users()
     assert len(all_users) == 1
 
-    user_username = client.list_users(username=integration_username)
+    user_username = check_type(
+        client.list_users(username=integration_username),
+        list[UserDetails],
+    )
     assert len(user_username) == 1
-    assert int(user_username[0]["uid"]) == 1
+    assert user_username[0]["uid"] == 1
 
-    user_id = client.list_users(user_id=1)
+    user_id = check_type(client.list_users(user_id=1), list[UserDetails])
     assert len(user_id) == 1
-    assert int(user_id[0]["uid"]) == 1
+    assert user_id[0]["uid"] == 1
 
     with assert_status_error(
         "Invalid username",
@@ -1610,6 +1717,31 @@ def test_users(
 def test_survey_groups(client: citric.Client):
     """Test survey group methods."""
     assert len(client.list_survey_groups()) == 1
+
+
+@pytest.mark.integration_test
+def test_list_response_exports(
+    request: pytest.FixtureRequest,
+    client: citric.Client,
+    server_version: semver.VersionInfo,
+):
+    """Test listing the available response export formats."""
+    request.applymarker(
+        pytest.mark.xfail(
+            server_version < (7, 12, 0),
+            reason=(
+                "The `list_response_exports` method is not available in LimeSurvey "
+                f"{server_version} < 7.12.0"
+            ),
+            raises=LimeSurveyApiError,
+            strict=True,
+        ),
+    )
+
+    formats = check_type(client.list_response_exports(), list[ResponseExportFormat])
+    types = {export_format["type"] for export_format in formats}
+    assert types >= set(enums.ResponsesExportFormat)
+    assert sum(export_format["isDefault"] for export_format in formats) == 1
 
 
 @pytest.mark.integration_test
@@ -1827,17 +1959,18 @@ def test_async_to_thread(
         # A dedicated executor with a thread per call guarantees the calls overlap.
         with ThreadPoolExecutor(max_workers=len(question_ids)) as executor:
             loop = asyncio.get_running_loop()
-            # Wait for every worker thread, even if some calls fail, before the
-            # client is closed.
-            return await asyncio.gather(
-                *(
-                    loop.run_in_executor(
-                        executor, new_client.get_question_properties, qid
-                    )
-                    for qid in question_ids
-                ),
-                return_exceptions=True,
-            )
+
+            # `create_task` requires a coroutine, but `run_in_executor` returns a future
+            async def get_properties(qid: int) -> QuestionProperties:
+                return await loop.run_in_executor(
+                    executor,
+                    new_client.get_question_properties,
+                    qid,
+                )
+
+            async with asyncio.TaskGroup() as tg:
+                tasks = [tg.create_task(get_properties(qid)) for qid in question_ids]
+            return [task.result() for task in tasks]
 
     with citric.Client(
         f"{integration_url}/index.php/admin/remotecontrol",
@@ -1847,7 +1980,5 @@ def test_async_to_thread(
     ) as new_client:
         results = asyncio.run(fetch_all(new_client))
 
-    exceptions = [r for r in results if isinstance(r, BaseException)]
-    assert not exceptions
     assert all("question" in props for props in results)
     assert transport.rpc_methods.count("get_session_key") == 1

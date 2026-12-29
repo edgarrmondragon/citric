@@ -20,10 +20,25 @@ else:
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    import citric
+    from citric.types import QuestionsListElement
+
 requests_session_warning = pytest.warns(
     DeprecationWarning,
     match="Parameter 'requests_session' is deprecated",
 )
+
+
+def fieldname_from_question(
+    client: citric.Client,
+    question: QuestionsListElement,
+) -> str:
+    """Get the name of the column of a question without subquestions."""
+    return (
+        f"Q{question['qid']}"
+        if client.server_version.major >= 7
+        else f"{question['sid']}X{question['gid']}X{question['qid']}"
+    )
 
 
 class MailpitClient:

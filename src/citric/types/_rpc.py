@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Edgar Ramírez-Mondragón
 
-"""Citric Python types."""
+"""Python types for the LimeSurvey RemoteControl 2 API."""
 
 from __future__ import annotations
 
@@ -43,35 +43,11 @@ __all__ = [
     "QuestionsListElement",
     "QuotaListElement",
     "QuotaProperties",
-    "RESTAnswer",
-    "RESTAnswerL10n",
-    "RESTQuestion",
-    "RESTQuestionGroup",
-    "RESTQuestionGroupL10n",
-    "RESTQuestionL10n",
-    "RESTShowGroupInfo",
-    "RESTShowQNumCode",
-    "RESTStatisticsDataPoint",
-    "RESTStatisticsGlance",
-    "RESTStatisticsItem",
-    "RESTStatisticsOverview",
-    "RESTStatisticsOverviewData",
-    "RESTStatisticsOverviewResponse",
-    "RESTStatisticsPage",
-    "RESTSurveyDetail",
-    "RESTSurveyFile",
-    "RESTSurveyFilesPage",
-    "RESTSurveyGroup",
-    "RESTSurveyGroupList",
-    "RESTSurveyImportResult",
-    "RESTSurveyLanguageSettings",
-    "RESTSurveyOwner",
-    "RESTSurveyResponsesMeta",
-    "RESTSurveyResponsesPage",
-    "RESTSurveyResponsesPagination",
-    "RESTVersionInfo",
+    "RPCRequest",
     "RPCResponse",
     "ReadableFile",
+    "ResponseData",
+    "ResponseExportFormat",
     "Result",
     "SetQuotaPropertiesResult",
     "SurveyListElement",
@@ -79,6 +55,8 @@ __all__ = [
     "SurveySummary",
     "SurveyUserActivationSettings",
     "UserDetails",
+    "UserRole",
+    "YesNo",
 ]
 
 Result: TypeAlias = Any
@@ -87,11 +65,8 @@ Result: TypeAlias = Any
 YesNo: TypeAlias = Literal["Y", "N", "I"]
 
 
-class FileUploadResult(TypedDict):
-    """File upload result."""
-
-    success: bool
-    """Whether the file was uploaded successfully."""
+class _FileMetadataBase(TypedDict):
+    """Common metadata for file upload result or uploaded file."""
 
     size: int
     """The size of the file."""
@@ -104,6 +79,13 @@ class FileUploadResult(TypedDict):
 
     filename: str
     """The filename of the file."""
+
+
+class FileUploadResult(_FileMetadataBase):
+    """File upload result."""
+
+    success: bool
+    """Whether the file was uploaded successfully."""
 
     msg: str
     """The message of the file."""
@@ -481,15 +463,19 @@ class QuestionProperties(TypedDict, total=False):
     same_script: int
     """The question same script."""
 
-    available_answers: dict[str, Any] | list[Any]
+    available_answers: dict[str, Any] | list[Any] | Literal["No available answers"]
     """The available answers, keyed by answer code.
+
+    ``"No available answers"`` if the question has no subquestions.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
     """
 
-    answeroptions: dict[str, Any] | list[Any]
+    answeroptions: dict[str, Any] | list[Any] | Literal["No available answer options"]
     """The answer options, keyed by answer code.
+
+    ``"No available answer options"`` if the question has no answer options.
 
     LimeSurvey versions before 7.8.0+ may return a list instead of a mapping when
     all the codes are numeric (``0``, ``1``, ...).
@@ -501,10 +487,13 @@ class QuestionProperties(TypedDict, total=False):
     default_values: Any
     """The default values."""
 
-    attributes: dict[str, Any]
+    defaultvalue: str | None
+    """The default value for the requested language."""
+
+    attributes: dict[str, Any] | Literal["No available attributes"]
     """The question attributes."""
 
-    attributes_lang: dict[str, Any]
+    attributes_lang: dict[str, Any] | Literal["No available attributes"]
     """The question attributes language."""
 
 
@@ -593,13 +582,13 @@ class QuotaListElement(TypedDict):
     """The quota name."""
 
     action: int
-    """The quota limit."""
+    """The quota action."""
 
     limit: int
-    """Whether the quota is active."""
+    """The quota limit."""
 
     active: int
-    """The quota action."""
+    """Whether the quota is active."""
 
     autoload_url: int
     """Whether the quota autoload URL is active."""
@@ -710,6 +699,13 @@ class SurveyProperties(TypedDict, total=False):
 
     sid: int
     """The survey ID."""
+
+    code: str | None
+    """The survey code, an internal title of up to 128 characters.
+
+    .. version-added:: 3.1.0
+    .. minlimesurveyattribute:: 7.13.0
+    """
 
     owner_id: int
     """The survey owner ID."""
@@ -1033,6 +1029,9 @@ class Permission(TypedDict, total=False):
     entity_id: int
     """The permission entity ID."""
 
+    uid: int
+    """The ID of the user the permission belongs to."""
+
     permission: str
     """The permission."""
 
@@ -1044,6 +1043,28 @@ class Permission(TypedDict, total=False):
 
     update_p: int
     """Whether the permission can update."""
+
+    delete_p: int
+    """Whether the permission can delete."""
+
+    import_p: int
+    """Whether the permission can import."""
+
+    export_p: int
+    """Whether the permission can export."""
+
+
+class UserRole(TypedDict):
+    """A role assigned to a user."""
+
+    role_id: int
+    """The role ID."""
+
+    name: str
+    """The role name."""
+
+    description: str
+    """The role description."""
 
 
 class UserDetails(TypedDict, total=False):
@@ -1061,13 +1082,13 @@ class UserDetails(TypedDict, total=False):
     parent_id: int
     """The user parent ID."""
 
-    lang: str
+    lang: str | None
     """The user preferred language."""
 
-    email: str
+    email: str | None
     """The user email."""
 
-    htmleditormode: str
+    htmleditormode: str | None
     """The user preferred HTML editor mode."""
 
     templateeditormode: str
@@ -1079,29 +1100,44 @@ class UserDetails(TypedDict, total=False):
     dateformat: int
     """The user date format."""
 
-    created: str
+    created: str | None
     """The user creation date."""
 
-    modified: str
+    modified: str | None
     """The user modification date."""
 
-    validation_key: str
+    validation_key: str | None
     """The user validation key."""
 
-    validation_key_expiration: str
+    validation_key_expiration: str | None
     """The user validation key expiration."""
 
-    last_forgot_email_password: str
+    last_forgot_email_password: str | None
     """The user last forgot email password."""
 
     permissions: list[Permission]
     """The user permissions."""
 
-    last_login: str
+    last_login: str | None
     """The user last login."""
 
-    user_status: enums.UserStatus
-    """The user status."""
+    user_status: Literal[0, 1]
+    """The user status. See :class:`citric.enums.UserStatus`."""
+
+    expires: str | None
+    """The user expiration date."""
+
+    session_token: str | None
+    """The user session token."""
+
+    effective_global_permissions: dict[str, dict[str, bool]]
+    """The effective global permissions of the user, including those granted by roles.
+
+    Maps each permission name to a mapping of action to whether it's allowed.
+    """
+
+    roles: list[UserRole]
+    """The roles assigned to the user."""
 
 
 class QuestionReference(TypedDict):
@@ -1114,7 +1150,7 @@ class QuestionReference(TypedDict):
     """Question ID."""
 
 
-class FileMetadata(FileUploadResult):
+class FileMetadata(_FileMetadataBase):
     """Uploaded file metadata."""
 
     question: QuestionReference
@@ -1247,613 +1283,54 @@ class ParticipantListElement(TypedDict, total=False):
     """End date of the participant access code."""
 
 
-class RESTSurveyLanguageSettings(TypedDict):
-    """Survey language settings, as returned by the REST API."""
+class ResponseExportFormat(TypedDict):
+    """A response export format available on the server."""
 
-    sid: int
-    language: str
-    title: str
-    description: str | None
-    welcomeText: str | None
-    endText: str | None
-    policyNotice: str | None
-    policyError: str | None
-    alias: str | None
-    policyNoticeLabel: str | None
-    url: str | None
-    urlDescription: str | None
-    dateFormat: int
-    numberFormat: int
-
-
-class RESTAnswerL10n(TypedDict):
-    """Localized answer text, as returned by the REST API."""
-
-    id: int
-    aid: int
-    answer: str
-    language: str
-
-
-class RESTAnswer(TypedDict):
-    """Question answer option, as returned by the REST API."""
-
-    aid: int
-    qid: int
-    code: str
-    sortOrder: int
-    assessmentValue: int
-    scaleId: int
-    l10ns: dict[str, RESTAnswerL10n]
-    """Localized answer texts, keyed by language code."""
-
-
-class RESTQuestionL10n(TypedDict):
-    """Localized question text, as returned by the REST API."""
-
-    id: int
-    qid: int
-    question: str
-    help: str | None
-    script: str | None
-    language: str
-
-
-class RESTQuestion(TypedDict):
-    """Question or subquestion, as returned by the REST API."""
-
-    qid: int
-    parentQid: int
-    sid: int
-    gid: int
     type: str
-    title: str
-    preg: str | None
-    other: bool
-    mandatory: bool | str
-    encrypted: bool
-    sortOrder: int
-    scaleId: int
-    sameDefault: bool
-    questionThemeName: str | None
-    moduleName: str | None
-    relevance: str | None
-    sameScript: bool
-    showAssessmentValue: NotRequired[bool]
+    """The export type, for example ``csv``."""
 
-    l10ns: dict[str, RESTQuestionL10n]
-    """Localized question texts, keyed by language code."""
+    label: str | None
+    """The plain-text label, in English."""
 
-    attributes: dict[str, dict[str, str]]
-    """Question attributes, keyed by attribute name, then by language code."""
+    tooltip: str | None
+    """The plain-text tooltip, in English."""
 
-    scenarios: Any
-    """Condition scenarios of the question."""
-
-    conditiontext: str
-    """Human-readable condition text."""
-
-    answers: list[RESTAnswer]
-    """Answer options."""
-
-    subquestions: NotRequired[list[RESTQuestion]]
-    """Subquestions, if the question has any."""
+    isDefault: bool
+    """Whether this is the default export format."""
 
 
-class RESTQuestionGroupL10n(TypedDict):
-    """Localized question group text, as returned by the REST API."""
+class ResponseData(TypedDict, total=False, extra_items=Any):  # type: ignore[call-arg]
+    """A survey response."""
 
     id: int
-    gid: int
-    groupName: str
-    description: str | None
-    language: str
+    """The response ID."""
 
+    startlanguage: str
+    """The response language."""
 
-class RESTQuestionGroup(TypedDict):
-    """Question group, as returned by the REST API."""
+    seed: str | None
+    """A random seed."""
 
-    gid: int
-    sid: int
-    sortOrder: int
-    randomizationGroup: str | None
-    gRelevance: str | None
+    lastpage: int | None
+    """The last accessed paged in the survey."""
 
-    l10ns: dict[str, RESTQuestionGroupL10n]
-    """Localized group texts, keyed by language code."""
-
-    questions: list[RESTQuestion]
-    """Questions in the group."""
-
-
-class RESTSurveyGroup(TypedDict):
-    """Survey group, as returned by the REST API."""
-
-    gsid: int
-    name: str
-    title: str | None
-    description: str | None
-    sortOrder: int
-    alwaysAvailable: bool | None
-
-
-class RESTSurveyOwner(TypedDict):
-    """Survey owner, as returned by the REST API."""
-
-    uid: int
-    name: str
-    fullName: str
-    parentId: int
-    lang: str
-    email: str
-    htmlEditorMode: str
-    templateEditorMode: str
-    questionSelectorMode: str
-    dateFormat: int
-    lastLogin: str | None
-    created: str | None
-    modified: str | None
-    userStatus: int
-
-
-class RESTShowGroupInfo(TypedDict):
-    """Whether to show group name and description."""
-
-    showGroupName: bool
-    showGroupDescription: bool
-
-
-class RESTShowQNumCode(TypedDict):
-    """Whether to show question number and code."""
-
-    showNumber: bool
-    showCode: bool
-
-
-class RESTSurveyDetail(TypedDict):
-    """Survey details, as returned by the REST API.
-
-    Derived from LimeSurvey's ``TransformerOutputSurveyDetail`` and
-    ``TransformerOutputSurvey``, not from its (inaccurate) OpenAPI schema.
+    submitdate: str | None
+    """
+    The date when the response was submitted, if it has been, as an SQL datetime
+    (``YYYY-MM-DD HH:mm:ss``).
     """
 
-    sid: int
-    gsid: int
-    ownerId: int
-    active: bool
-    admin: str | None
-    adminEmail: str | None
-    language: str
-    additionalLanguages: str | None
-    expires: str | None
-    startDate: str | None
-    anonymized: bool
-    saveTimings: bool
-    datestamp: bool
-    useCookie: bool
-    allowRegister: bool
-    allowSave: bool
-    autoNumberStart: int
-    autoRedirect: bool
-    allowPrev: bool
-    printAnswers: bool
-    ipAddr: bool
-    ipAnonymize: bool
-    refUrl: bool
-    saveQuotaExit: NotRequired[bool]
-    dateCreated: str | None
-    publicStatistics: bool
-    publicGraphs: bool
-    listPublic: bool
-    sendConfirmation: bool
-    tokenAnswersPersistence: bool
-    htmlEmail: bool
-    assessments: bool
-    useCaptcha: str
-    useCaptchaAccess: bool
-    useCaptchaRegistration: bool
-    useCaptchaSaveLoad: bool
-    useTokens: bool
-    bounceEmail: str | None
-    attributeDescriptions: Any
-    emailResponseTo: str | None
-    emailNotificationTo: str | None
-    tokenLength: int
-    showXQuestions: bool
-    showGroupInfo: RESTShowGroupInfo
-    showNoAnswer: bool
-    preselectNoAnswer: NotRequired[bool]
-    showQNumCode: RESTShowQNumCode
-    bounceTime: int | None
-    bounceProcessing: bool
-    bounceAccountType: str | None
-    bounceAccountHost: str | None
-    bounceAccountPass: str | None
-    bounceAccountEncryption: str | None
-    bounceAccountUser: str | None
-    showWelcome: bool
-    showProgress: bool
-    questionIndex: int
-    navigationDelay: int
-    allowedItAfterCompletion: bool
-    googleAnalyticsStyle: int | None
-    googleAnalyticsApiKey: str | None
-    showSurveyPolicyNotice: int
-    template: str
-    format: str
-    access_mode: str | None
+    token: str | None
+    """The participant token associated to the response."""
 
-    welcomeImage: NotRequired[str | None]
-    """JSON-encoded path and settings for image to be displayed on welcome screen.
-
-    https://github.com/LimeSurvey/LimeSurvey/blob/122c67a50a6ad313ee3fd18b3c563d4112aee39f/application/models/Survey.php#L156
+    startdate: str
+    """
+    The date when the response was created, as an SQL datetime
+    (``YYYY-MM-DD HH:mm:ss``).
     """
 
-    languageSettings: dict[str, RESTSurveyLanguageSettings]
-    """Language settings, keyed by survey language code."""
-
-    languages: list[str]
-    """All survey language codes."""
-
-    questionGroups: list[RESTQuestionGroup]
-    """Question groups, with their questions and answers."""
-
-    templateInherited: str
-    formatInherited: str
-    isEditorCompatible: NotRequired[bool]
-    hasTokens: bool
-    previewLink: str
-    surveyGroup: RESTSurveyGroup | None
-    owner: RESTSurveyOwner | None
-    ownerInherited: RESTSurveyOwner | None
-    questionTypeDefaultAttributeValues: NotRequired[dict[str, Any] | list[Any]]
-    """An empty PHP array is serialized as a JSON list."""
-    hasSurveyUpdatePermission: bool
-    surveyMenus: dict[str, Any]
-    googleAnalyticsApiKeySetting: str | None
-    ownersList: list[dict[str, Any]]
-    availableThemes: NotRequired[list[dict[str, Any]]]
-    groupsList: dict[str, str]
-    """Survey group names, keyed by survey group ID."""
-
-    themesettings: dict[str, Any]
-    templatePreview: str
-    noKeyboard: NotRequired[bool]
-    """Only returned by LimeSurvey 6."""
-
-    hasResponsesTable: NotRequired[bool]
-    """Whether the survey has a responses table in the backend.
-
-    .. version-added:: 3.0.0
+    datestamp: str
     """
-
-    participantEncryptedAttributes: NotRequired[list[str] | None]
-    """List of encrypted attributes in the survey.
-
-    .. version-added:: 3.0.0
-    """
-
-
-class RESTSurveyResponsesPagination(TypedDict):
-    """Pagination metadata of a page of survey responses.
-
-    .. version-added:: 3.0.0
-    """
-
-    pageSize: int
-    """Number of items per page."""
-
-    currentPage: int
-    """Zero-based page number."""
-
-    totalItems: int
-    """Total number of items across all pages."""
-
-    totalPages: int
-    """Total number of pages."""
-
-
-class RESTSurveyResponsesMeta(TypedDict):
-    """Metadata of a page of survey responses.
-
-    .. version-added:: 3.0.0
-    """
-
-    pagination: RESTSurveyResponsesPagination
-    """Pagination metadata."""
-
-    filters: Any
-    """The filters sent in the request."""
-
-    sort: Any
-    """The sort definition sent in the request."""
-
-
-class RESTSurveyResponsesPage(TypedDict):
-    """A page of survey responses from the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    responses: list[dict[str, Any]]
-    """The responses, keyed by response column name.
-
-    The columns depend on the survey.
-    """
-
-    surveyQuestions: Any
-    """Metadata of the question columns."""
-
-    timingFields: list[dict[str, Any]]
-    """Metadata of the timing columns.
-
-    Empty if the survey doesn't save timings.
-    """
-
-    _meta: RESTSurveyResponsesMeta
-    """Pagination, filters and sort."""
-
-
-class RESTSurveyFile(TypedDict):
-    """An uploaded file in a response to a file upload question.
-
-    .. version-added:: 3.0.0
-    """
-
-    responseId: int
-    """ID of the response the file belongs to."""
-
-    index: int | str
-    """Position of the file in the response's list of files."""
-
-    name: str
-    """File name."""
-
-    title: str
-    """File title."""
-
-    comment: str
-    """File comment."""
-
-    size: float
-    """File size, in kilobytes."""
-
-    ext: str
-    """Lowercase file extension."""
-
-
-class RESTSurveyFilesPage(TypedDict):
-    """A page of files uploaded in survey responses from the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    files: list[RESTSurveyFile]
-    """The files, one per entry."""
-
-    _meta: RESTSurveyResponsesMeta
-    """Pagination, filters and sort."""
-
-
-class RESTVersionInfo(TypedDict):
-    """Version information, as returned by the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    dbVersion: int | None
-    """Version of the database schema."""
-
-    assetsVersionNumber: str | None
-    """Version number used to bust the cache of static assets."""
-
-    needsDbUpdate: bool | None
-    """Whether the database needs to be updated."""
-
-
-class RESTSurveyGroupList(TypedDict):
-    """List of survey groups, as returned by the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    surveyGroups: list[RESTSurveyGroup]
-    """The survey groups."""
-
-
-class RESTStatisticsOverview(TypedDict):
-    """Response counts and completion figures of a survey.
-
-    .. version-added:: 3.0.0
-    """
-
-    totalResponses: int
-    """Number of responses."""
-
-    incompleteResponses: int
-    """Number of incomplete responses."""
-
-    completionRate: float
-    """Percentage of complete responses, rounded to two decimals."""
-
-    avgCompletionTime: float | None
-    """Average time to complete, rounded to two decimals.
-
-    ``None`` if there are no completed responses.
-    """
-
-
-class RESTStatisticsGlance(TypedDict):
-    """Survey statistics at a glance, as returned by the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    statistics: RESTStatisticsOverview
-    """Response counts and completion figures."""
-
-
-class RESTStatisticsDataPoint(TypedDict):
-    """A data point of a statistics item."""
-
-    key: str
-    """Identifier of the data point."""
-
-    title: str
-    """Display title of the data point."""
-
-    value: int
-    """Count for the data point."""
-
-
-class RESTStatisticsItem(TypedDict):
-    """Statistics of a question or metric."""
-
-    title: str
-    """Title of the item."""
-
-    legend: list[str]
-    """Labels of the data points."""
-
-    data: list[RESTStatisticsDataPoint]
-    """The data points."""
-
-    total: int | None
-    """Total count, if applicable."""
-
-    meta: NotRequired[dict[str, Any]]
-    """Additional metadata, like the ``period`` of the daily activity.
-
-    Omitted if empty. Defined by the ``$meta`` argument of LimeSurvey's
-    `StatisticsChartDTO
-    <https://github.com/LimeSurvey/LimeSurvey/blob/master/application/models/services/SurveyStatistics/Charts/StatisticsChartDTO.php>`_.
-    """
-
-
-class RESTStatisticsOverviewData(TypedDict):
-    """Content of the statistics overview of a survey."""
-
-    statistics: RESTStatisticsOverview
-    """Response counts and completion figures."""
-
-    dailyActivity: RESTStatisticsItem
-    """Responses per day, for the last 30 days."""
-
-    responses: list[dict[str, Any]]
-    """The latest responses, with their answers."""
-
-
-class RESTStatisticsOverviewResponse(TypedDict):
-    """Statistics overview of a survey, as returned by the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    overview: RESTStatisticsOverviewData
-    """The overview."""
-
-
-class RESTStatisticsPage(TypedDict):
-    """A page of survey statistics from the REST API.
-
-    .. version-added:: 3.0.0
-    """
-
-    statistics: list[RESTStatisticsItem]
-    """Statistics for each question or metric."""
-
-    pagination: dict[str, Any] | None
-    """Pagination metadata."""
-
-
-class RESTSurveyImportResult(TypedDict):
-    """Result of importing a survey with the REST API.
-
-    Derived from the value returned by LimeSurvey's ``XMLImportSurvey`` for
-    LSS files, which ``importSurveyFile`` passes through.
-
-    .. version-added:: 3.0.0
-    """
-
-    newsid: int | str
-    """ID of the new survey.
-
-    LimeSurvey keeps the ID read from the file as a string, and only uses an
-    integer when it has to assign a new, random ID.
-    """
-
-    oldsid: str
-    """ID of the survey in the imported file."""
-
-    languages: int
-    """Number of languages supported by the survey."""
-
-    surveys: int
-    """Number of surveys imported."""
-
-    groups: int
-    """Number of question groups imported."""
-
-    questions: int
-    """Number of questions imported."""
-
-    subquestions: int
-    """Number of subquestions imported."""
-
-    answers: int
-    """Number of answers imported."""
-
-    question_attributes: int
-    """Number of question attributes imported."""
-
-    defaultvalues: int
-    """Number of default values imported."""
-
-    assessments: int
-    """Number of assessments imported."""
-
-    quota: int
-    """Number of quotas imported."""
-
-    quotals: int
-    """Number of quota language settings imported."""
-
-    quotamembers: int
-    """Number of quota members imported."""
-
-    plugin_settings: int
-    """Number of plugin settings imported."""
-
-    themes: int
-    """Number of themes imported."""
-
-    survey_url_parameters: int
-    """Number of survey URL parameters imported."""
-
-    conditions: NotRequired[int]
-    """Number of conditions imported."""
-
-    importwarnings: list[str]
-    """Warnings generated during the import, possibly containing HTML."""
-
-    access_mode: str
-    """Survey access mode, either ``O`` (open) or ``C`` (closed)."""
-
-    theme_options_original_data: str
-    """JSON-encoded theme options data from the imported survey."""
-
-    theme_options_differences: list[Any]
-    """Differences between the imported survey's theme options and the current one's."""
-
-    theme_original: NotRequired[str]
-    """JSON-encoded theme data from the imported survey."""
-
-    template_deleted: NotRequired[str]
-    """Flag indicating whether the template used by the imported survey was deleted."""
-
-    FieldReMap: dict[str, str] | list[Any]
-    """Mapping of old to new response field names.
-
-    LimeSurvey returns an empty list instead of an empty object when there is
-    nothing to map.
+    The date when the response was last updated, as an SQL datetime
+    (``YYYY-MM-DD HH:mm:ss``).
     """
