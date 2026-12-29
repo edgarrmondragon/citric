@@ -9,6 +9,7 @@ __lazy_modules__ = {
     "citric.transport._default",
     "http",
     "json",
+    "mimetypes",
     "threading",
     "uuid",
     "urllib.parse",
@@ -16,6 +17,7 @@ __lazy_modules__ = {
 
 import http
 import json as _json
+import sys
 import threading
 import uuid
 from functools import cached_property
@@ -26,6 +28,11 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from citric.exceptions import LimeSurveyApiError
 from citric.transport._constants import DEFAULT_TIMEOUT
 from citric.transport._default import _transport_or_default
+
+if sys.version_info >= (3, 13):
+    from mimetypes import guess_file_type
+else:
+    from mimetypes import guess_type as guess_file_type
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping, Sequence
@@ -40,6 +47,7 @@ if TYPE_CHECKING:
         RESTSurveyDetail,
         RESTSurveyFilesPage,
         RESTSurveyGroupList,
+        RESTSurveyImageUploadResult,
         RESTSurveyImportResult,
         RESTSurveyResponsesPage,
         RESTSurveyResponsesPatchResult,
@@ -49,6 +57,7 @@ if TYPE_CHECKING:
 __all__ = [
     "RESTClient",
     "RESTResponses",
+    "RESTSurveys",
 ]
 
 
@@ -64,18 +73,24 @@ def _encode_params(url: str, params: Mapping[str, Any]) -> str:
     return urlunsplit(split._replace(query=query))
 
 
-def _quote_header_value(value: str) -> str:
-    """Make a name or filename safe to use in a ``Content-Disposition`` header.
-
-    Returns:
-        The value with backslashes and double quotes escaped.
+def _reject_line_breaks(value: str) -> None:
+    """Check that a value can be used in a multipart header.
 
     Raises:
         ValueError: If the value contains CR or LF.
     """
     if "\r" in value or "\n" in value:
-        msg = f"Invalid multipart field name or filename: {value!r}"
+        msg = f"Invalid multipart header value: {value!r}"
         raise ValueError(msg)
+
+
+def _quote_header_value(value: str) -> str:
+    """Make a name or filename safe to use in a ``Content-Disposition`` header.
+
+    Returns:
+        The value with backslashes and double quotes escaped.
+    """
+    _reject_line_breaks(value)
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
@@ -91,7 +106,10 @@ class _MultipartBody:
     def __init__(
         self,
         form: Mapping[str, str],
-        files: Mapping[str, tuple[str, bytes | IO[bytes]]],
+        files: Mapping[
+            str,
+            tuple[str, bytes | IO[bytes]] | tuple[str, bytes | IO[bytes], str],
+        ],
     ) -> None:
         self.boundary = uuid.uuid4().hex
         self.content_type = f"multipart/form-data; boundary={self.boundary}"
@@ -107,15 +125,17 @@ class _MultipartBody:
                     f"\r\n\r\n{value}\r\n"
                 ).encode()
             )
-        for name, (filename, content) in files.items():
+        for name, (filename, content, *rest) in files.items():
             quoted = _quote_header_value(name)
             quoted_filename = _quote_header_value(filename)
+            content_type = rest[0] if rest else "application/octet-stream"
+            _reject_line_breaks(content_type)
             self._items.append(
                 (
                     f"--{self.boundary}\r\n"
                     f'Content-Disposition: form-data; name="{quoted}"; '
                     f'filename="{quoted_filename}"\r\n'
-                    "Content-Type: application/octet-stream\r\n\r\n"
+                    f"Content-Type: {content_type}\r\n\r\n"
                 ).encode()
             )
             if isinstance(content, bytes):
@@ -389,6 +409,212 @@ class RESTResponses:
         return response.content
 
 
+class RESTSurveys:
+    """Operations on surveys.
+
+    Use it through :attr:`citric.RESTClient.surveys` instead of creating it directly.
+
+    Args:
+        client: The REST client used to make the requests.
+
+    .. versionadded:: NEXT_VERSION
+    """
+
+    def __init__(self, client: RESTClient) -> None:
+        self._client = client
+
+    def list_(self) -> list[dict[str, Any]]:
+        """Get all surveys.
+
+        Returns:
+            List of surveys.
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request("GET", "/rest/v1/survey")
+        return response.json()["surveys"]
+
+    def get(self, survey_id: int) -> RESTSurveyDetail:
+        """Get survey details.
+
+        Args:
+            survey_id: Survey ID.
+
+        Returns:
+            Survey details.
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET", f"/rest/v1/survey-detail/{survey_id}"
+        )
+        return response.json()["survey"]
+
+    def patch(
+        self,
+        survey_id: int,
+        patch_operations: Sequence[Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        """Apply RFC 6902-based patch operations to a survey.
+
+        This method provides low-level access to the survey patch endpoint,
+        allowing updates to any survey entity (questions, answers, groups, etc.).
+
+        Args:
+            survey_id: Survey ID.
+            patch_operations: List of patch operations. Each operation should have:
+                - entity: Entity type (e.g., "question", "questionAnswer", etc.)
+                - op: Operation type (e.g., "update", "create", "delete")
+                - id: Entity identifier (format varies by entity type)
+                - props: Properties to update
+
+        Returns:
+            Patch operation result with operationsApplied.
+
+        Examples:
+            >>> # Update multiple question answers at once
+            >>> client.surveys.patch(  # xdoctest: +SKIP
+            ...     12345,
+            ...     [
+            ...         {
+            ...             "entity": "questionAnswer",
+            ...             "op": "update",
+            ...             "id": {"aid": 15},
+            ...             "props": {"sortOrder": 1000},
+            ...         },
+            ...         {
+            ...             "entity": "questionAnswer",
+            ...             "op": "update",
+            ...             "id": {"aid": 16},
+            ...             "props": {"sortOrder": 2000},
+            ...         },
+            ...     ],
+            ... )
+            {'operationsApplied': 2}
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "PATCH",
+            f"/rest/v1/survey-detail/{survey_id}",
+            json={"patch": patch_operations},
+        )
+        return response.json()
+
+    def update(
+        self,
+        survey_id: int,
+        **data: Any,
+    ) -> dict[str, Any]:
+        """Update survey details.
+
+        Args:
+            survey_id: Survey ID.
+            data: Survey details.
+
+        Returns:
+            Patch operation result with operationsApplied.
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return self.patch(
+            survey_id,
+            [
+                {
+                    "entity": "survey",
+                    "op": "update",
+                    "id": survey_id,
+                    "props": data,
+                },
+            ],
+        )
+
+    def import_(
+        self,
+        file: IO[bytes],
+        *,
+        file_type: Literal["lss", "lsa", "txt", "tsv"] = "lss",
+        group_strategy: Literal["default", "from_survey"] = "default",
+        translate_links: bool = True,
+    ) -> RESTSurveyImportResult:
+        """Import a complete survey from a file.
+
+        Args:
+            file: Binary file object.
+            file_type: Type of file. One of LSS, LSA, TXT and TSV.
+            group_strategy: Whether to put the survey in the default survey group
+                or the one defined in the file.
+            translate_links: Whether to convert links to the old survey.
+
+        Returns:
+            The import result.
+
+        .. note::
+           The result is typed for LSS files. Other file types may return
+           additional keys.
+
+        .. minlimesurvey:: 7.8.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "POST",
+            "/rest/v1/survey-import",
+            form={
+                "surveysgroup": group_strategy,
+                "translinksfields": "1" if translate_links else "0",
+            },
+            files={"file": (f"survey.{file_type}", file)},
+        )
+        return response.json()
+
+    def upload_image(
+        self,
+        survey_id: int,
+        filename: str,
+        file: IO[bytes],
+    ) -> RESTSurveyImageUploadResult:
+        """Upload an image to a survey, to use it in its texts or theme options.
+
+        Args:
+            survey_id: Survey ID.
+            filename: Name for the image, with an extension that matches its format.
+                By default, LimeSurvey accepts GIF, ICO, JPEG and PNG images.
+            file: Binary file object.
+
+        Returns:
+            The upload result, with the location of the image. LimeSurvey adds a
+            number to the name if the survey already has a different image with it.
+
+        Raises:
+            citric.exceptions.LimeSurveyApiError: If LimeSurvey rejects the image.
+
+        Examples:
+            >>> with open("logo.png", "rb") as file:  # xdoctest: +SKIP
+            ...     result = client.surveys.upload_image(12345, "logo.png", file)
+            >>> result["uploaded"]["filePath"]  # xdoctest: +SKIP
+            '/upload/surveys/12345/images/logo.png'
+
+        .. minlimesurvey:: 6.10.4
+
+        .. versionadded:: NEXT_VERSION
+        """
+        # LimeSurvey also validates the content type sent by the client
+        content_type, _ = guess_file_type(filename)
+        response = self._client.make_request(
+            "POST",
+            f"/rest/v1/file-upload-survey-image/{survey_id}",
+            files={
+                "file": (filename, file, content_type or "application/octet-stream"),
+            },
+        )
+        result = response.json()
+        # Rejected images don't fail the request
+        if not result["success"]:
+            raise LimeSurveyApiError(result["uploadResultMessage"])
+        return result
+
+
 class RESTClient:  # ruff: ignore[too-many-public-methods]
     """LimeSurvey REST API client.
 
@@ -453,6 +679,14 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
             "User-Agent": self.USER_AGENT,
         }
         self.__credentials: tuple[str, str] | None = (username, password)
+
+    @cached_property
+    def surveys(self) -> RESTSurveys:
+        """Operations on surveys.
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return RESTSurveys(self)
 
     @cached_property
     def responses(self) -> RESTResponses:
@@ -543,7 +777,11 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         params: Mapping[str, Any] | None = None,
         json: Any | None = None,  # ruff: ignore[any-type]
         form: Mapping[str, str] | None = None,
-        files: Mapping[str, tuple[str, bytes | IO[bytes]]] | None = None,
+        files: Mapping[
+            str,
+            tuple[str, bytes | IO[bytes]] | tuple[str, bytes | IO[bytes], str],
+        ]
+        | None = None,
     ) -> HTTPResponse:
         """Make a request to the REST API.
 
@@ -553,19 +791,23 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
             params: Query parameters.
             json: JSON data.
             form: Text fields for a ``multipart/form-data`` body.
-            files: Mapping of field name to ``(filename, content)`` for a
-                ``multipart/form-data`` body. The content is either bytes or a
-                seekable binary file, which is streamed.
+            files: Mapping of field name to ``(filename, content)`` or
+                ``(filename, content, content_type)`` for a ``multipart/form-data``
+                body. The content is either bytes or a seekable binary file, which is
+                streamed. The content type defaults to ``application/octet-stream``.
 
         Returns:
             Response.
 
         Raises:
             ValueError: If ``json`` is combined with ``form`` or ``files``, or if a
-                field name or filename contains a line break.
+                field name, filename or content type contains a line break.
 
         .. versionchanged:: 3.0.0
            Added the ``form`` and ``files`` parameters.
+
+        .. versionchanged:: NEXT_VERSION
+           The items of ``files`` can include a content type.
         """
         if json is not None and (form or files):
             msg = "'json' can't be combined with 'form' or 'files'"
@@ -627,14 +869,19 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
     def get_surveys(self) -> list[dict[str, Any]]:
         """Get all surveys.
 
+        Same as :meth:`~citric.rest.RESTSurveys.list_`, available as
+        ``client.surveys.list_``.
+
         Returns:
             List of surveys.
         """
-        response = self.make_request("GET", "/rest/v1/survey")
-        return response.json()["surveys"]
+        return self.surveys.list_()
 
     def get_survey_details(self, survey_id: int) -> RESTSurveyDetail:
         """Get survey details.
+
+        Same as :meth:`~citric.rest.RESTSurveys.get`, available as
+        ``client.surveys.get``.
 
         Args:
             survey_id: Survey ID.
@@ -642,8 +889,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         Returns:
             Survey details.
         """
-        response = self.make_request("GET", f"/rest/v1/survey-detail/{survey_id}")
-        return response.json()["survey"]
+        return self.surveys.get(survey_id)
 
     def patch_survey(
         self,
@@ -651,6 +897,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         patch_operations: list[dict[str, Any]],
     ) -> dict[str, Any]:
         """Apply RFC 6902-based patch operations to a survey.
+
+        Same as :meth:`~citric.rest.RESTSurveys.patch`, available as
+        ``client.surveys.patch``.
 
         This method provides low-level access to the survey patch endpoint,
         allowing updates to any survey entity (questions, answers, groups, etc.).
@@ -689,12 +938,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 2.0.0
         """
-        response = self.make_request(
-            "PATCH",
-            f"/rest/v1/survey-detail/{survey_id}",
-            json={"patch": patch_operations},
-        )
-        return response.json()
+        return self.surveys.patch(survey_id, patch_operations)
 
     def update_survey_details(
         self,
@@ -703,6 +947,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
     ) -> dict[str, Any] | bool:
         """Update survey details.
 
+        Same as :meth:`~citric.rest.RESTSurveys.update`, available as
+        ``client.surveys.update``.
+
         Args:
             survey_id: Survey ID.
             data: Survey details.
@@ -710,17 +957,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         Returns:
             Updated survey details.
         """
-        return self.patch_survey(
-            survey_id,
-            [
-                {
-                    "entity": "survey",
-                    "op": "update",
-                    "id": survey_id,
-                    "props": data,
-                },
-            ],
-        )
+        return self.surveys.update(survey_id, **data)
 
     def import_survey(
         self,
@@ -731,6 +968,9 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         translate_links: bool = True,
     ) -> RESTSurveyImportResult:
         """Import a complete survey from a file.
+
+        Same as :meth:`~citric.rest.RESTSurveys.import_`, available as
+        ``client.surveys.import_``.
 
         Args:
             file: Binary file object.
@@ -750,16 +990,12 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
 
         .. versionadded:: 3.0.0
         """
-        response = self.make_request(
-            "POST",
-            "/rest/v1/survey-import",
-            form={
-                "surveysgroup": group_strategy,
-                "translinksfields": "1" if translate_links else "0",
-            },
-            files={"file": (f"survey.{file_type}", file)},
+        return self.surveys.import_(
+            file,
+            file_type=file_type,
+            group_strategy=group_strategy,
+            translate_links=translate_links,
         )
-        return response.json()
 
     @overload
     def get_survey_responses(

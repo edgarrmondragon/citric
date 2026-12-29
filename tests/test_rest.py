@@ -456,6 +456,49 @@ def test_import_survey(rest_client: RESTClient, httpserver: HTTPServer):
     assert result == {"newsid": 12345}
 
 
+def test_upload_image(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test uploading an image, sending the content type of its extension."""
+    uploads: list[tuple[str | None, str | None, bytes]] = []
+    result = {
+        "success": True,
+        "uploadResultMessage": "File logo.png uploaded",
+        "uploaded": {
+            "filePath": "/logo.png",
+            "previewUrl": "http://localhost/logo.png",
+        },
+    }
+
+    def handler(request: Request) -> Response:
+        upload = request.files["file"]
+        uploads.append((upload.filename, upload.content_type, upload.read()))
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/file-upload-survey-image/12345",
+        method="POST",
+    ).respond_with_handler(handler)
+
+    for filename in ("logo.png", "logo"):
+        file = io.BytesIO(b"content")
+        assert rest_client.surveys.upload_image(12345, filename, file) == result
+
+    assert uploads == [
+        ("logo.png", "image/png", b"content"),
+        ("logo", "application/octet-stream", b"content"),
+    ]
+
+
+def test_upload_image_rejected(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test a rejected image raises an error, even if the request succeeds."""
+    httpserver.expect_request(
+        "/rest/v1/file-upload-survey-image/12345",
+        method="POST",
+    ).respond_with_json({"success": False, "uploadResultMessage": "Not an image"})
+
+    with pytest.raises(LimeSurveyApiError, match="Not an image"):
+        rest_client.surveys.upload_image(12345, "logo.png", io.BytesIO(b"content"))
+
+
 def test_get_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
     """Test getting survey responses, only sending the given options."""
     bodies: list[dict] = []
@@ -706,6 +749,12 @@ def test_multipart_body_rejects_line_breaks_in_field_name():
     """Line breaks in field names are rejected."""
     with pytest.raises(ValueError, match="Invalid multipart"):
         _MultipartBody({"a\nb": "x"}, {})
+
+
+def test_multipart_body_rejects_line_breaks_in_content_type():
+    """Line breaks in content types are rejected."""
+    with pytest.raises(ValueError, match="Invalid multipart"):
+        _MultipartBody({}, {"file": ("a.png", b"", "image/png\r\nX-Foo: bar")})
 
 
 def test_multipart_body_file_shrinks_while_streaming():

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import io
 import json
@@ -12,6 +13,7 @@ import operator
 from typing import TYPE_CHECKING
 
 import pytest
+import requests
 import semver
 from typeguard import check_type
 
@@ -23,6 +25,7 @@ from citric.types.rest import (
     RESTStatisticsPage,
     RESTSurveyDetail,
     RESTSurveyGroupList,
+    RESTSurveyImageUploadResult,
     RESTSurveyImportResult,
     RESTSurveyResponsesPage,
     RESTSurveyResponsesPatchResult,
@@ -37,6 +40,13 @@ if TYPE_CHECKING:
 
     from citric import Client
     from citric.types import QuestionsListElement
+
+
+# A 1x1 image
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAA"
+    "AABJRU5ErkJggg=="
+)
 
 
 @pytest.fixture(scope="module")
@@ -103,6 +113,34 @@ def test_import_survey(
 
     assert int(result["newsid"])
     assert result["questions"] > 0
+
+
+@pytest.mark.integration_test
+def test_upload_image(
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test uploading an image to a survey."""
+    if server_version < semver.Version(6, 10, 4):  # pragma: no cover
+        pytest.skip("Uploading survey images requires LimeSurvey 6.10.4")
+
+    result = check_type(
+        rest_client.surveys.upload_image(survey_id, "logo.png", io.BytesIO(PNG)),
+        RESTSurveyImageUploadResult,
+    )
+    assert result["uploaded"]["filePath"].endswith(f"/{survey_id}/images/logo.png")
+
+    # The image is served from the returned path
+    response = requests.get(
+        f"{rest_client.url}{result['uploaded']['filePath']}",
+        timeout=10,
+    )
+    response.raise_for_status()
+    assert response.content == PNG
+
+    with pytest.raises(LimeSurveyApiError, match="not a supported image format"):
+        rest_client.surveys.upload_image(survey_id, "logo.png", io.BytesIO(b"text"))
 
 
 @pytest.mark.integration_test

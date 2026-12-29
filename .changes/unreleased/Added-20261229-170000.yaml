@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.surveys`, which groups the operations on surveys. The new `RESTClient.surveys.upload_image` uploads an image to a survey, and requires LimeSurvey 6.10.4 or later. `RESTClient.surveys.list_`, `get`, `patch`, `update` and `import_` do the same as `RESTClient.get_surveys`, `get_survey_details`, `patch_survey`, `update_survey_details` and `import_survey`, which are still available
+time: 2026-12-29T17:00:00.000000Z
+custom:
+    Issue: "1908"

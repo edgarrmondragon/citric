@@ -206,6 +206,11 @@ REMOVED_MEMBERS = {
         "modified",
         "userStatus",
     )
+} | {
+    # LimeSurvey 7.12.0 only returns the path and preview URL of uploaded images
+    "citric.types.rest.RESTSurveyImage.fileUrl",
+    "citric.types.rest.RESTSurveyImage.previewPath",
+    "citric.types.rest.RESTSurveyImageUploadResult.allFilesInDir",
 }
 
 
