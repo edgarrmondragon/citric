@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import operator
+import uuid
 from typing import TYPE_CHECKING
 
 import pytest
@@ -395,8 +396,9 @@ def test_i18n(rest_client: RESTClient, server_version: semver.Version):
     # Some versions of LimeSurvey ignore the requested language
     assert languages["es"]["description"] in {"Spanish", "Español"}
 
-    message = rest_client.i18n.add_missing(["Citric test", "Spanish"])
-    assert "saved: Citric test." in message
+    text = f"Citric test {uuid.uuid4()}"
+    message = rest_client.i18n.add_missing([text, "Spanish"])
+    assert f"saved: {text}." in message
     assert "already exist: Spanish." in message
 
 

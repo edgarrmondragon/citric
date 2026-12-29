@@ -626,6 +626,8 @@ class RESTI18n:
     Args:
         client: The REST client used to make the requests.
 
+    .. minlimesurvey:: 6.15.0
+
     .. versionadded:: NEXT_VERSION
     """
 
@@ -784,6 +786,8 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
     @cached_property
     def i18n(self) -> RESTI18n:
         """Operations on the translations of LimeSurvey's interface.
+
+        .. minlimesurvey:: 6.15.0
 
         .. versionadded:: NEXT_VERSION
         """

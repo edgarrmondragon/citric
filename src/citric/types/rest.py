@@ -916,7 +916,7 @@ class RESTLanguage(TypedDict):
     .. minlimesurveyattribute:: 7.2.0
     """
 
-    fdow: NotRequired[int]
+    fdow: NotRequired[Literal[0, 1, 2, 3, 4, 5, 6]]
     """First day of the week, from ``0`` (Sunday) to ``6`` (Saturday).
 
     .. minlimesurveyattribute:: 7.7.0
