@@ -878,7 +878,8 @@ class RESTSurveys:
         )
         result = response.json()
         # Older versions don't fail the request, and return an empty template
-        if not isinstance(result["template"], str):
+        template = result.get("template")
+        if not template or not isinstance(template, str):
             msg = "Survey template could not be retrieved"
             raise LimeSurveyApiError(msg)
         return result

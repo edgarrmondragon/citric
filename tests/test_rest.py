@@ -564,7 +564,7 @@ def test_surveys_get_template(rest_client: RESTClient, httpserver: HTTPServer):
     }
 
 
-@pytest.mark.parametrize("template", [{}, False, None])
+@pytest.mark.parametrize("template", [{}, False, None, ""])
 def test_surveys_get_template_error(
     rest_client: RESTClient,
     httpserver: HTTPServer,
