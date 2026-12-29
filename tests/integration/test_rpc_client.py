@@ -334,7 +334,37 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
                     ),
                 ],
             ),
-            citric.objects.QuestionGroup(title="Second group"),
+            citric.objects.QuestionGroup(
+                title="Second group",
+                questions=[
+                    citric.objects.Question(
+                        title="Q3",
+                        type=enums.QuestionType.CHECKBOXES_MULTIPLE_CHOICE,
+                        l10ns={
+                            "en": citric.objects.QuestionL10n(question="Pick many"),
+                            "es": citric.objects.QuestionL10n(question="Elige varias"),
+                        },
+                        subquestions=[
+                            citric.objects.Question(
+                                title="SQ1",
+                                type=enums.QuestionType.LONG_FREE_TEXT,
+                                l10ns={
+                                    "en": citric.objects.QuestionL10n(question="Red"),
+                                    "es": citric.objects.QuestionL10n(question="Rojo"),
+                                },
+                            ),
+                            citric.objects.Question(
+                                title="SQ2",
+                                type=enums.QuestionType.LONG_FREE_TEXT,
+                                l10ns={
+                                    "en": citric.objects.QuestionL10n(question="Blue"),
+                                    "es": citric.objects.QuestionL10n(question="Azul"),
+                                },
+                            ),
+                        ],
+                    ),
+                ],
+            ),
         ],
     )
 
@@ -350,7 +380,17 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
 
         questions = client.list_questions(survey_id)
         with subtests.test(msg="questions"):
-            assert sorted(q["title"] for q in questions) == ["Q1", "Q2"]
+            titles = sorted(q["title"] for q in questions)
+            assert titles == ["Q1", "Q2", "Q3", "SQ1", "SQ2"]
+
+        with subtests.test(msg="translated questions and subquestions"):
+            texts = {
+                q["title"]: q["question"]
+                for q in client.list_questions(survey_id, language="es")
+            }
+            assert texts["Q3"] == "Elige varias"
+            assert texts["SQ1"] == "Rojo"
+            assert texts["SQ2"] == "Azul"
 
         with subtests.test(msg="answer options"):
             q2 = next(q for q in questions if q["title"] == "Q2")
@@ -365,7 +405,9 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
                 q2["qid"],  # pyright: ignore[reportPossiblyUnboundVariable]
                 settings=["attributes"],
             )
-            assert question_props["attributes"]["answer_order"] == "random"
+            attributes = question_props["attributes"]
+            assert isinstance(attributes, dict)
+            assert attributes["answer_order"] == "random"
     finally:
         client.delete_survey(survey_id)
 

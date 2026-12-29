@@ -14,7 +14,6 @@ from citric.objects._question import (
     _ATTR_FIELDS,
     _L10N_FIELDS,
     _QUESTION_FIELDS,
-    _SUBQUESTION_FIELDS,
     DEFAULT_DB_VERSION,
     Question,
     _add_base_question_fields,
@@ -310,27 +309,17 @@ class Survey:
 
     def _build_subquestions(self, doc: ET.Element) -> None:
         subquestions_elem = ET.SubElement(doc, "subquestions")
-        _add_fields(subquestions_elem, _SUBQUESTION_FIELDS)
+        _add_fields(subquestions_elem, _QUESTION_FIELDS)
         rows_elem = ET.SubElement(subquestions_elem, "rows")
 
         total_questions = sum(len(g.questions) for g in self.groups)
         qid = 1
         sqid = total_questions + 1
-        l10n_id = 1
         for gid, group in enumerate(self.groups, start=1):
             for question in group.questions:
                 for i, sq in enumerate(question.subquestions):
-                    for lang, l10n in sq.l10ns.items():
-                        row = ET.SubElement(rows_elem, "row")
-                        _add_base_question_fields(
-                            row, sqid, qid, str(gid), sq, i, sid="1"
-                        )
-                        _add_val(row, "id", str(l10n_id))
-                        _add_val(row, "question", l10n.question or None)
-                        _add_val(row, "help", l10n.help or None)
-                        _add_val(row, "script", l10n.script or None)
-                        _add_val(row, "language", lang)
-                        l10n_id += 1
+                    row = ET.SubElement(rows_elem, "row")
+                    _add_base_question_fields(row, sqid, qid, str(gid), sq, i, sid="1")
                     sqid += 1
                 qid += 1
 
@@ -339,16 +328,17 @@ class Survey:
         _add_fields(l10ns_elem, _L10N_FIELDS)
         rows_elem = ET.SubElement(l10ns_elem, "rows")
 
-        qid = 1
-        row_id = 1
-        for group in self.groups:
-            for question in group.questions:
-                for lang, l10n in question.l10ns.items():
-                    _add_l10n_row(
-                        rows_elem, row_id=row_id, qid=qid, lang=lang, l10n=l10n
-                    )
-                    row_id += 1
-                qid += 1
+        # LimeSurvey only reads the texts of subquestions from this section, and their
+        # IDs follow the ones of the questions
+        questions = [q for group in self.groups for q in group.questions]
+        subquestions = [sq for q in questions for sq in q.subquestions]
+        l10ns = (
+            (qid, lang, l10n)
+            for qid, question in enumerate([*questions, *subquestions], start=1)
+            for lang, l10n in question.l10ns.items()
+        )
+        for row_id, (qid, lang, l10n) in enumerate(l10ns, start=1):
+            _add_l10n_row(rows_elem, row_id=row_id, qid=qid, lang=lang, l10n=l10n)
 
     def _build_question_attributes(self, doc: ET.Element) -> None:
         attrs_elem = ET.SubElement(doc, "question_attributes")

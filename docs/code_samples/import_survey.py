@@ -36,10 +36,15 @@ survey = Survey(
                         "es": QuestionL10n(question="¿Cómo nos encontraste?"),
                     },
                     answer_options=[
-                        AnswerOption(code="WEB", l10ns={"en": "Web", "es": "Web"}),
+                        AnswerOption(
+                            code="WEB",
+                            l10ns={"en": "Web", "es": "Web"},
+                            sort_order=1,
+                        ),
                         AnswerOption(
                             code="FRD",
                             l10ns={"en": "A friend", "es": "Un amigo"},
+                            sort_order=2,
                         ),
                     ],
                 ),

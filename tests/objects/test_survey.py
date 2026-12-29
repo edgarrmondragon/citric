@@ -266,7 +266,10 @@ def test_survey_with_subquestions():
     sq1 = Question(
         title="SQ1",
         type="T",
-        l10ns={"en": QuestionL10n(question="Row 1")},
+        l10ns={
+            "en": QuestionL10n(question="Row 1"),
+            "es": QuestionL10n(question="Fila 1"),
+        },
     )
     sq2 = Question(
         title="SQ2",
@@ -295,6 +298,18 @@ def test_survey_with_subquestions():
     # All subquestion rows should reference sid=1
     for row in sq_rows:
         assert row.findtext("sid") == "1"
+
+    # LimeSurvey reads the texts of subquestions from the question l10ns
+    texts = [
+        (row.findtext("qid"), row.findtext("language"), row.findtext("question"))
+        for row in root.findall("question_l10ns/rows/row")
+    ]
+    assert texts == [
+        ("1", "en", "Matrix question"),
+        ("2", "en", "Row 1"),
+        ("2", "es", "Fila 1"),
+        ("3", "en", "Row 2"),
+    ]
 
 
 def test_survey_with_answer_options():
