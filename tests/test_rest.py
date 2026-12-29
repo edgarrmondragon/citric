@@ -732,6 +732,63 @@ def test_get_statistics(rest_client: RESTClient, httpserver: HTTPServer):
     ) == {"statistics": [], "pagination": {}}
 
 
+def test_statistics_filter_set(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test the filter set is encoded in the query like PHP expects."""
+    queries = []
+
+    def handler(request: Request) -> Response:
+        queries.append(request.args.to_dict(flat=False))
+        return Response("{}", content_type="application/json")
+
+    for path in ("statistics", "statistics-date-values"):
+        httpserver.expect_request(
+            f"/rest/v1/{path}/12345",
+            method="GET",
+        ).respond_with_handler(handler)
+
+    filter_set: list[RESTResponseFilter] = [
+        {"source": "question", "qid": 1, "answerCodes": ["A1", "A&2"]},
+        {"source": "surveyData", "join": "or", "field": "id", "numberMin": 2},
+    ]
+    encoded = {
+        "filterSet[0][source]": ["question"],
+        "filterSet[0][qid]": ["1"],
+        "filterSet[0][answerCodes][0]": ["A1"],
+        "filterSet[0][answerCodes][1]": ["A&2"],
+        "filterSet[1][source]": ["surveyData"],
+        "filterSet[1][join]": ["or"],
+        "filterSet[1][field]": ["id"],
+        "filterSet[1][numberMin]": ["2"],
+    }
+
+    rest_client.statistics.get(12345, filter_set=filter_set)
+    rest_client.statistics.get_date_values(12345, 6)
+    rest_client.statistics.get_date_values(
+        12345,
+        6,
+        date_from="2026-01-01",
+        date_to="2026-01-31",
+        decrypt=True,
+        completed=True,
+        search=["a", "b"],
+        filter_set=filter_set,
+    )
+
+    assert queries == [
+        encoded,
+        {"qid": ["6"]},
+        {
+            "qid": ["6"],
+            "from": ["2026-01-01"],
+            "to": ["2026-01-31"],
+            "decrypt": ["true"],
+            "completed": ["true"],
+            "search[]": ["a", "b"],
+            **encoded,
+        },
+    ]
+
+
 def test_get_version_info(rest_client: RESTClient, httpserver: HTTPServer):
     """Test getting the version information."""
     info = {"dbVersion": 718, "assetsVersionNumber": "1", "needsDbUpdate": False}

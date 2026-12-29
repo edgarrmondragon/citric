@@ -33,6 +33,7 @@ __all__ = [
     "RESTShowQNumCode",
     "RESTSiteSettings",
     "RESTStatisticsDataPoint",
+    "RESTStatisticsDateValues",
     "RESTStatisticsGlance",
     "RESTStatisticsItem",
     "RESTStatisticsOverview",
@@ -755,6 +756,25 @@ class RESTStatisticsPage(TypedDict):
 
     pagination: dict[str, Any] | None
     """Pagination metadata."""
+
+
+class RESTStatisticsDateValues(TypedDict):
+    """The answers to a date question, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    hasTime: bool
+    """Whether the question asks for a time."""
+
+    total: int
+    """Number of answers with a valid date."""
+
+    days: dict[str, dict[str, int]]
+    """Number of answers, keyed by day (``YYYY-MM-DD``) and time (``HH:MM:SS``).
+
+    The time is empty if the question doesn't ask for it.
+    """
 
 
 class RESTSurveyImportResult(TypedDict):

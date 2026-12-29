@@ -11,7 +11,7 @@ import io
 import json
 import operator
 import uuid
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import requests
@@ -24,6 +24,7 @@ from citric.types.rest import (
     RESTLanguage,
     RESTResponseFilter,
     RESTSiteSettings,
+    RESTStatisticsDateValues,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,
@@ -474,6 +475,88 @@ def test_get_statistics(
         rest_client.get_statistics(survey_id, completed=True, page_size=5),
         RESTStatisticsPage,
     )
+
+
+@pytest.mark.integration_test
+def test_statistics_filter_set(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test filtering the statistics of a survey."""
+    if server_version < semver.Version(7, 9, 0):
+        pytest.skip("Filter sets require LimeSurvey 7.9.0")
+
+    question = client.list_questions(survey_id)[1]
+    column = fieldname_from_question(client, question)
+    client.activate_survey(survey_id)
+    ids = [client.add_response(survey_id, {column: code}) for code in ("1", "2", "3")]
+
+    result = check_type(
+        rest_client.statistics.get(
+            survey_id,
+            filter_set=[
+                {
+                    "source": "question",
+                    "qid": question["qid"],
+                    "answerCodes": ["2", "3"],
+                },
+                {"source": "surveyData", "field": "id", "numberMax": ids[1]},
+            ],
+        ),
+        RESTStatisticsPage,
+    )
+    expected = rest_client.statistics.get(survey_id, min_id=ids[1], max_id=ids[1])
+    assert result["statistics"] == expected["statistics"]
+    assert result["statistics"] != rest_client.statistics.get(survey_id)["statistics"]
+
+
+@pytest.mark.integration_test
+def test_statistics_date_values(
+    client: Client,
+    rest_client: RESTClient,
+    request: pytest.FixtureRequest,
+    server_version: semver.Version,
+):
+    """Test getting the answers to a date question."""
+    if server_version < semver.Version(7, 12, 0):
+        pytest.skip("REST date values require LimeSurvey 7.12.0")
+
+    # Turn the text question into a date question
+    content = (request.config.rootpath / "examples" / "survey.lss").read_bytes()
+    for old, new in ((b"[T]", b"[D]"), (b"[longfreetext]", b"[date]")):
+        assert old in content
+        content = content.replace(old, new)
+    survey_id = client.import_survey(io.BytesIO(content))
+
+    question, other = client.list_questions(survey_id)[:2]
+    column = fieldname_from_question(client, question)
+    client.activate_survey(survey_id)
+    days = ("2026-01-01", "2026-01-01", "2026-02-01")
+    ids = [client.add_response(survey_id, {column: f"{day} 00:00:00"}) for day in days]
+
+    def get_days(**kwargs: Any) -> dict[str, int]:
+        result = check_type(
+            rest_client.statistics.get_date_values(
+                survey_id,
+                question["qid"],
+                **kwargs,
+            ),
+            RESTStatisticsDateValues,
+        )
+        assert result["total"] == sum(sum(d.values()) for d in result["days"].values())
+        return {day: sum(times.values()) for day, times in result["days"].items()}
+
+    assert get_days() == {"2026-01-01": 2, "2026-02-01": 1}
+    assert get_days(date_from="2026-01-02") == {"2026-02-01": 1}
+    assert get_days(date_to="2025-01-01") == {}
+    assert get_days(
+        filter_set=[{"source": "surveyData", "field": "id", "numberMin": ids[1]}],
+    ) == {"2026-01-01": 1, "2026-02-01": 1}
+
+    with pytest.raises(LimeSurveyApiError, match="is no date question"):
+        rest_client.statistics.get_date_values(survey_id, other["qid"])
 
 
 @pytest.mark.integration_test
