@@ -48,6 +48,7 @@ from ._rpc import (
 from .rest import (
     RESTAnswer,
     RESTAnswerL10n,
+    RESTLanguage,
     RESTQuestion,
     RESTQuestionGroup,
     RESTQuestionGroupL10n,
@@ -78,6 +79,7 @@ from .rest import (
     RESTSurveyResponsesPatchExceptionError,
     RESTSurveyResponsesPatchResult,
     RESTSurveyResponsesPatchValidationError,
+    RESTTranslations,
     RESTVersionInfo,
 )
 
@@ -106,6 +108,7 @@ __all__ = [
     "QuotaProperties",
     "RESTAnswer",
     "RESTAnswerL10n",
+    "RESTLanguage",
     "RESTQuestion",
     "RESTQuestionGroup",
     "RESTQuestionGroupL10n",
@@ -136,6 +139,7 @@ __all__ = [
     "RESTSurveyResponsesPatchExceptionError",
     "RESTSurveyResponsesPatchResult",
     "RESTSurveyResponsesPatchValidationError",
+    "RESTTranslations",
     "RESTVersionInfo",
     "RPCRequest",
     "RPCResponse",

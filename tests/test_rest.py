@@ -726,6 +726,63 @@ def test_get_survey_groups(rest_client: RESTClient, httpserver: HTTPServer):
     assert rest_client.get_survey_groups() == {"surveyGroups": []}
 
 
+def test_i18n_get(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting translations, which are returned in a list."""
+    result = {"translations": {"Yes": "Sí", "error": "error"}, "languages": {}}
+    httpserver.expect_request(
+        "/rest/v1/i18n/es",
+        method="GET",
+    ).respond_with_json([result])
+
+    assert rest_client.i18n.get("es") == result
+
+
+def test_i18n_get_error(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test errors loading translations are raised, even if the request succeeds."""
+    error = {"error": "Translation file not found.", "path": "/zz.mo"}
+    httpserver.expect_request(
+        "/rest/v1/i18n/zz",
+        method="GET",
+    ).respond_with_json([{"translations": error, "languages": {}}])
+
+    with pytest.raises(LimeSurveyApiError, match="Translation file not found"):
+        rest_client.i18n.get("zz")
+
+
+def test_i18n_get_languages(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test getting the supported languages, quoting the language code."""
+    result = {"es": {"description": "Spanish"}}
+
+    def handler(request: Request) -> Response:
+        assert request.environ["REQUEST_URI"].endswith("/a%2Fb")
+        return Response(json.dumps(result), content_type="application/json")
+
+    httpserver.expect_request(
+        "/rest/v1/i18n-refresh-languages/a/b",
+        method="GET",
+    ).respond_with_handler(handler)
+
+    assert rest_client.i18n.get_languages("a/b") == result
+
+
+def test_i18n_add_missing(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test reporting missing translations, raising an error if they aren't saved."""
+    messages = {
+        "foo": "Translation keys saved: foo. ",
+        "bar": "Error: Failed to update translations.",
+    }
+    for key, message in messages.items():
+        httpserver.expect_request(
+            "/rest/v1/i18n-missing",
+            method="POST",
+            json={"keys": [key]},
+        ).respond_with_json({"message": message})
+
+    assert rest_client.i18n.add_missing(["foo"]) == messages["foo"]
+    with pytest.raises(LimeSurveyApiError, match="Failed to update"):
+        rest_client.i18n.add_missing(["bar"])
+
+
 def test_make_request_json_and_multipart(rest_client: RESTClient):
     """Test a request can't have both a JSON and a multipart body."""
     with pytest.raises(ValueError, match="can't be combined"):
