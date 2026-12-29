@@ -4,10 +4,11 @@
 | :----------------------------------------- | :-------------------------------------------------- |
 | `POST /rest/v1/session` | [Yes](citric.RESTClient.authenticate) |
 | `DELETE /rest/v1/session` | [Yes](citric.RESTClient.close) |
-| `GET /rest/v1/survey` | [Yes](citric.RESTClient.get_surveys) |
-| `GET /rest/v1/survey-detail/{survey_id}` | [Yes](citric.RESTClient.get_survey_details) |
-| `PATCH /rest/v1/survey-detail/{survey_id}` | [Yes](citric.RESTClient.patch_survey) |
-| `POST /rest/v1/survey-import` | [Yes](citric.RESTClient.import_survey) |
+| `GET /rest/v1/survey` | [Yes](citric.rest.RESTSurveys.list_) |
+| `GET /rest/v1/survey-detail/{survey_id}` | [Yes](citric.rest.RESTSurveys.get) |
+| `PATCH /rest/v1/survey-detail/{survey_id}` | [Yes](citric.rest.RESTSurveys.patch) |
+| `POST /rest/v1/survey-import` | [Yes](citric.rest.RESTSurveys.import_) |
+| `POST /rest/v1/file-upload-survey-image/{survey_id}` | [Yes](citric.rest.RESTSurveys.upload_image) |
 | `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.list_) |
 | `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.patch) |
 | `POST /rest/v1/survey-responses-export/{survey_id}` | [Yes](citric.rest.RESTResponses.export) |

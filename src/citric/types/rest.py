@@ -34,6 +34,8 @@ __all__ = [
     "RESTSurveyFilesPage",
     "RESTSurveyGroup",
     "RESTSurveyGroupList",
+    "RESTSurveyImage",
+    "RESTSurveyImageUploadResult",
     "RESTSurveyImportResult",
     "RESTSurveyLanguageSettings",
     "RESTSurveyOwner",
@@ -831,3 +833,45 @@ class RESTSurveyImportResult(TypedDict):
     LimeSurvey returns an empty list instead of an empty object when there is
     nothing to map.
     """
+
+
+class RESTSurveyImage(TypedDict):
+    """Location of an image uploaded to a survey.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    filePath: str
+    """Path of the image in the server's URL, to use it in the survey."""
+
+    previewUrl: str
+    """Full URL of the image."""
+
+    # LimeSurvey 7.12.0 no longer returns these keys
+    fileUrl: NotRequired[str]
+    previewPath: NotRequired[str]
+
+
+class RESTSurveyImageUploadResult(TypedDict):
+    """Result of uploading an image to a survey with the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    success: Literal[True]
+    """Whether the image was uploaded. Rejected images raise an exception instead."""
+
+    uploadResultMessage: str
+    """Message describing the result."""
+
+    uploaded: RESTSurveyImage
+    """The uploaded image."""
+
+    fileName: NotRequired[str]
+    """Name the image was saved with.
+
+    .. minlimesurveyattribute:: 7.0.12
+    """
+
+    # LimeSurvey 7.12.0 no longer returns this key
+    allFilesInDir: NotRequired[list[RESTSurveyImage]]
