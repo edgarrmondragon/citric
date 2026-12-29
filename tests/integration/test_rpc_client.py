@@ -52,6 +52,7 @@ from citric.types import (
     SurveySummary,
     UserDetails,
 )
+from tests.fixtures import fieldname_from_question
 
 if sys.version_info >= (3, 12):
     from typing import override
@@ -95,18 +96,6 @@ def assert_status_error(
 
     effective_error_code = error_code if is_ls7 else None
     assert exc_info.value.error_code == effective_error_code
-
-
-def fieldname_from_question(
-    client: citric.Client,
-    question: QuestionsListElement,
-) -> str:
-    """Get the name of the column of a question without subquestions."""
-    return (
-        f"Q{question['qid']}"
-        if client.server_version.major >= 7
-        else f"{question['sid']}X{question['gid']}X{question['qid']}"
-    )
 
 
 @pytest.fixture
@@ -1312,27 +1301,6 @@ def test_summary(
         assert summary["completed_responses"] == 3
         assert summary["incomplete_responses"] == 0
         assert client.get_summary_stat(survey_id, "completed_responses") == 3
-
-
-@pytest.fixture
-def file_upload_question(
-    client: citric.Client,
-    survey_id: int,
-) -> QuestionsListElement:
-    """Create a file upload question."""
-    client.activate_survey(survey_id)
-    groups = client.list_groups(survey_id)
-    group = next(filter(lambda g: g["group_name"] == "Second Group", groups), None)
-    assert group is not None
-
-    questions = client.list_questions(survey_id, group["gid"])
-    question = next(
-        filter(lambda q: q["title"] == "G02Q03", questions),
-        None,
-    )
-    assert question is not None
-
-    return question
 
 
 def assert_uploaded_files(  # ruff: ignore[undocumented-public-function]

@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import contextlib
+import io
+import json
 import operator
 from typing import TYPE_CHECKING
 
@@ -26,11 +28,15 @@ from citric.types import (
     RESTSurveyResponsesPatchResult,
     RESTVersionInfo,
 )
+from tests.fixtures import fieldname_from_question
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from faker import Faker
+
     from citric import Client
+    from citric.types import QuestionsListElement
 
 
 @pytest.fixture(scope="module")
@@ -145,7 +151,7 @@ def test_get_survey_responses(
         "`RESTSurveyResponsesPage` type"
     )
 
-    # No file upload question in the survey, so asking for files is a bad request
+    # Files can only be listed for a file upload column
     with pytest.raises(LimeSurveyApiError):
         rest_client.get_survey_responses(survey_id, fields=["id"], unnest_files=True)
 
@@ -158,7 +164,7 @@ def test_patch_survey_responses(
     server_version: semver.Version,
 ):
     """Test updating and deleting survey responses."""
-    if server_version < semver.Version(6, 16, 0):
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
         pytest.skip("Patching REST survey responses requires LimeSurvey 6.16.0")
 
     client.activate_survey(survey_id)
@@ -200,6 +206,60 @@ def test_patch_survey_responses(
     assert result["exceptionErrors"][0]["error"] == "Response not found"
     assert result["exceptionErrors"][0]["id"] == str(deleted)
     assert result["validationErrors"][0]["systemErrors"] == ["No entity id provided"]
+
+
+@pytest.mark.integration_test
+def test_patch_survey_responses_delete_files(
+    client: Client,
+    rest_client: RESTClient,
+    file_upload_question: QuestionsListElement,
+    server_version: semver.Version,
+    faker: Faker,
+):
+    """Test deleting the files uploaded in a survey response."""
+    if server_version < semver.Version(6, 16, 0):  # pragma: no cover
+        pytest.skip("Patching REST survey responses requires LimeSurvey 6.16.0")
+
+    survey_id = file_upload_question["sid"]
+    fieldname = fieldname_from_question(client, file_upload_question)
+
+    contents = {"file1.zip": faker.zip(), "file2.zip": faker.zip()}
+    uploads = [
+        client.upload_file_object(survey_id, fieldname, name, io.BytesIO(content))
+        for name, content in contents.items()
+    ]
+    response_id = client.add_response(
+        survey_id,
+        {fieldname: json.dumps(uploads)},
+        map_question_codes=False,
+    )
+    files = client.get_uploaded_file_objects(survey_id, response_id=response_id)
+    assert {f["meta"]["name"]: f["content"].read() for f in files} == contents
+
+    operations = [{"entity": "response-file", "op": "delete", "id": response_id}]
+    result = check_type(
+        rest_client.responses.patch(survey_id, operations),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result == {"operationsApplied": 1}
+
+    # The files are gone, but the response still lists them
+    with pytest.raises(LimeSurveyStatusError, match="Could not find uploaded files"):
+        client.get_uploaded_files(survey_id, response_id=response_id)
+
+    [response] = json.loads(client.export_responses(survey_id))["responses"]
+    assert [f["name"] for f in json.loads(response["G02Q03"])] == [
+        "file1.zip (deleted)",
+        "file2.zip (deleted)",
+    ]
+
+    # There are no files left to delete
+    result = check_type(
+        rest_client.responses.patch(survey_id, operations),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result["operationsApplied"] == 0
+    assert result["exceptionErrors"][0]["error"] == "Could not delete response file"
 
 
 @pytest.mark.integration_test

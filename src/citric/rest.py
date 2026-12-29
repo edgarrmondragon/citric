@@ -302,6 +302,11 @@ class RESTResponses:
            if one of them does, for example because the response doesn't exist. Check
            the result for ``exceptionErrors`` and ``validationErrors``.
 
+        .. note::
+           Deleting the files of a response removes them from the server, but the
+           response still lists them, with ``(deleted)`` added to their names. The
+           operation fails if the response has no files left to delete.
+
         Examples:
             >>> client.responses.patch(  # xdoctest: +SKIP
             ...     12345,

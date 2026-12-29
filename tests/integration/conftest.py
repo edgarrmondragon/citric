@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
     from pytest_docker.plugin import Services
 
+    from citric.types import QuestionsListElement
+
 
 @pytest.fixture(scope="session")
 def env_file(
@@ -164,6 +166,27 @@ def survey_id(
     yield survey_id
 
     client.delete_survey(survey_id)
+
+
+@pytest.fixture
+def file_upload_question(
+    client: citric.Client,
+    survey_id: int,
+) -> QuestionsListElement:
+    """Create a file upload question."""
+    client.activate_survey(survey_id)
+    groups = client.list_groups(survey_id)
+    group = next(filter(lambda g: g["group_name"] == "Second Group", groups), None)
+    assert group is not None
+
+    questions = client.list_questions(survey_id, group["gid"])
+    question = next(
+        filter(lambda q: q["title"] == "G02Q03", questions),
+        None,
+    )
+    assert question is not None
+
+    return question
 
 
 @pytest.fixture
