@@ -297,6 +297,9 @@ addopts = [
 ]
 filterwarnings = [
   "error",
+  # TODO(edgarrmondragon): remove this
+  # https://github.com/agronholm/typeguard/pull/702
+  "once:'tempfile._TemporaryFileWrapper' is deprecated:DeprecationWarning",
 ]
 junit_suite_name = "citric"
 log_cli_level = "INFO"
