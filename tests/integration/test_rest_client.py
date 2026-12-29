@@ -249,12 +249,12 @@ def test_survey_responses_filter_set(
 
     coffee: RESTResponseFilter = {
         "source": "question",
-        "qid": int(text["qid"]),
+        "qid": text["qid"],
         "text": "coffee",
     }
     codes: RESTResponseFilter = {
         "source": "question",
-        "qid": int(choice["qid"]),
+        "qid": choice["qid"],
         "answerCodes": ["2", "3"],
     }
     dates: RESTResponseFilter = {
@@ -290,7 +290,7 @@ def test_survey_responses_filter_set(
         "participant": ([participant], {first}),
         # Ignored by LimeSurvey, because it doesn't have a value to match
         "no value": (
-            [{"source": "question", "qid": int(text["qid"])}],
+            [{"source": "question", "qid": text["qid"]}],
             {first, second, third},
         ),
     }
