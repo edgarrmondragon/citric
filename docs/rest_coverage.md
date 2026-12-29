@@ -2,8 +2,9 @@
 
 | Name | Implemented |
 | :----------------------------------------- | :-------------------------------------------------- |
-| `POST /rest/v1/session` | [Yes](citric.RESTClient.authenticate) |
-| `DELETE /rest/v1/session` | [Yes](citric.RESTClient.close) |
+| `POST /rest/v1/auth` | [Yes](citric.RESTClient.authenticate) |
+| `PUT /rest/v1/auth` | [Yes](citric.RESTClient.refresh_token) |
+| `DELETE /rest/v1/auth` | [Yes](citric.RESTClient.close) |
 | `GET /rest/v1/survey` | [Yes](citric.rest.RESTSurveys.list_) |
 | `GET /rest/v1/survey-detail/{survey_id}` | [Yes](citric.rest.RESTSurveys.get) |
 | `PATCH /rest/v1/survey-detail/{survey_id}` | [Yes](citric.rest.RESTSurveys.patch) |
@@ -11,6 +12,11 @@
 | `POST /rest/v1/file-upload-survey-image/{survey_id}` | [Yes](citric.rest.RESTSurveys.upload_image) |
 | `GET /rest/v1/survey-template/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_template) |
 | `POST /rest/v1/survey-template/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_template) |
+| `GET /rest/v1/survey-questions-fieldname/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_fieldnames) |
+| `GET /rest/v1/survey-archives/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_archives) |
+| `GET /rest/v1/survey-logic/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_logic) |
+| `POST /rest/v1/expression-script-validation/{survey_id}` | No |
+| `GET /rest/v1/questionThemeAttribute` | No |
 | `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.list_) |
 | `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.patch) |
 | `POST /rest/v1/survey-responses-export/{survey_id}` | [Yes](citric.rest.RESTResponses.export) |

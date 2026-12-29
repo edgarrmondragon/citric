@@ -23,6 +23,7 @@ __all__ = [
     "RESTPermission",
     "RESTPermissions",
     "RESTQuestion",
+    "RESTQuestionField",
     "RESTQuestionFilter",
     "RESTQuestionGroup",
     "RESTQuestionGroupL10n",
@@ -40,6 +41,7 @@ __all__ = [
     "RESTStatisticsOverviewData",
     "RESTStatisticsOverviewResponse",
     "RESTStatisticsPage",
+    "RESTSurveyArchive",
     "RESTSurveyDataFilter",
     "RESTSurveyDetail",
     "RESTSurveyFile",
@@ -50,6 +52,7 @@ __all__ = [
     "RESTSurveyImageUploadResult",
     "RESTSurveyImportResult",
     "RESTSurveyLanguageSettings",
+    "RESTSurveyLogic",
     "RESTSurveyOwner",
     "RESTSurveyResponsesMeta",
     "RESTSurveyResponsesPage",
@@ -1455,3 +1458,79 @@ class RESTSurveyTemplate(TypedDict):
 
     subtitle: NotRequired[str | None]
     """Description of the survey. Omitted if the survey doesn't have the language."""
+
+
+class RESTQuestionField(TypedDict):
+    """A response column of a question, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    fieldname: str
+    """Name of the column, for example ``Q12_S34``."""
+
+    sid: int
+    """The survey ID."""
+
+    gid: int
+    """The question group ID."""
+
+    qid: int
+    """The question ID."""
+
+    sqid: int | None
+    """The subquestion ID, if the column belongs to one."""
+
+    aid: int | str
+    """What the column holds within the question.
+
+    For example, the code of a subquestion, ``other``, the position in a ranking
+    question, or an empty string.
+    """
+
+    title: str
+    """The question code."""
+
+    scale_id: int | None
+    """The answer scale, for questions with two of them."""
+
+
+class RESTSurveyArchive(TypedDict):
+    """The data LimeSurvey archived when a survey was deactivated.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    timestamp: str | Literal[0]
+    """When the data was archived, for example ``20261229212150``.
+
+    It's ``0`` in the entry that stands for the current data of an active survey.
+    """
+
+    count: int
+    """Number of archived responses. Always ``0`` for the current data."""
+
+    types: list[Literal["questions", "survey", "timings", "tokens"]]
+    """The kinds of tables in the archive. Empty for the current data."""
+
+    newformat: NotRequired[bool]
+    """Whether the archive includes the questions. Omitted for the current data."""
+
+    hastokens: NotRequired[bool]
+    """Whether the survey is active and has participants now.
+
+    .. minlimesurveyattribute:: 6.16.0
+    """
+
+
+class RESTSurveyLogic(TypedDict):
+    """The logic check of a survey, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    html: str
+    """The report, as HTML."""
+
+    errors: int
+    """Number of errors found."""

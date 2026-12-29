@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.surveys.get_fieldnames`, `RESTClient.surveys.get_archives` and `RESTClient.surveys.get_logic` to get the response columns, archived data and logic check of a survey
+time: 2026-12-30T00:00:00.000000Z
+custom:
+    Issue: "1896"
