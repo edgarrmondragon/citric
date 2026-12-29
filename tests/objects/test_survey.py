@@ -67,6 +67,12 @@ def test_survey_admin_fields():
     assert survey_row.findtext("format") == "S"
 
 
+def test_survey_admin_email_default():
+    """Test no administrator email is set by default."""
+    root = _parse(Survey(language="en", title="Test Survey"))
+    assert not root.findtext("surveys/rows/row/adminemail")
+
+
 def test_survey_languagesettings_base():
     """Test survey languagesettings base."""
     s = Survey(language="en", title="Welcome Survey")

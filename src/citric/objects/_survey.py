@@ -175,7 +175,7 @@ class Survey:
     title: str
     l10ns: dict[str, SurveyL10n] = field(default_factory=dict)
     admin: str = "Administrator"
-    adminemail: str = "admin@example.com"
+    adminemail: str = ""
     format: str = "G"
     groups: list[QuestionGroup] = field(default_factory=list)
 

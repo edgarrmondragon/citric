@@ -375,6 +375,9 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
             props = client.get_language_properties(survey_id)
             assert props["surveyls_title"] == "Composed Survey"
 
+        with subtests.test(msg="no administrator email by default"):
+            assert not client.get_survey_properties(survey_id)["adminemail"]
+
         with subtests.test(msg="groups"):
             groups = client.list_groups(survey_id)
             assert {g["group_name"] for g in groups} == {"First group", "Second group"}
