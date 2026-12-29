@@ -18,6 +18,7 @@ import http
 import json as _json
 import threading
 import uuid
+from functools import cached_property
 from importlib import metadata
 from typing import TYPE_CHECKING, Any, Type, overload  # ruff: ignore[deprecated-import]
 from urllib.parse import urlencode, urlsplit, urlunsplit
@@ -41,11 +42,13 @@ if TYPE_CHECKING:
         RESTSurveyGroupList,
         RESTSurveyImportResult,
         RESTSurveyResponsesPage,
+        RESTSurveyResponsesPatchResult,
         RESTVersionInfo,
     )
 
 __all__ = [
     "RESTClient",
+    "RESTResponses",
 ]
 
 
@@ -157,7 +160,236 @@ class _MultipartBody:
             _ = file.seek(start)
 
 
-class RESTClient:
+class RESTResponses:
+    """Operations on survey responses.
+
+    Use it through :attr:`citric.RESTClient.responses` instead of creating it directly.
+
+    Args:
+        client: The REST client used to make the requests.
+
+    .. versionadded:: NEXT_VERSION
+    """
+
+    def __init__(self, client: RESTClient) -> None:
+        self._client = client
+
+    @overload
+    def list_(
+        self,
+        survey_id: int,
+        *,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        sort: Mapping[str, Any] | None = None,
+        page_size: int | None = None,
+        current_page: int | None = None,
+        fields: Sequence[str] | None = None,
+        language: str | None = None,
+        unnest_files: Literal[False] = False,
+    ) -> RESTSurveyResponsesPage: ...
+
+    @overload
+    def list_(
+        self,
+        survey_id: int,
+        *,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        sort: Mapping[str, Any] | None = None,
+        page_size: int | None = None,
+        current_page: int | None = None,
+        fields: Sequence[str] | None = None,
+        language: str | None = None,
+        unnest_files: Literal[True],
+    ) -> RESTSurveyFilesPage: ...
+
+    @overload
+    def list_(
+        self,
+        survey_id: int,
+        *,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        sort: Mapping[str, Any] | None = None,
+        page_size: int | None = None,
+        current_page: int | None = None,
+        fields: Sequence[str] | None = None,
+        language: str | None = None,
+        unnest_files: bool,
+    ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage: ...
+
+    def list_(
+        self,
+        survey_id: int,
+        *,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+        sort: Mapping[str, Any] | None = None,
+        page_size: int | None = None,
+        current_page: int | None = None,
+        fields: Sequence[str] | None = None,
+        language: str | None = None,
+        unnest_files: bool = False,
+    ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage:
+        """Get one page of the responses of a survey.
+
+        Args:
+            survey_id: Survey ID.
+            filters: Filters, each a mapping with ``key`` (response column names),
+                ``filterMethod`` (e.g. ``equal`` or ``contain``) and ``value``.
+            sort: Sort definition, as accepted by LimeSurvey.
+            page_size: Number of responses per page. LimeSurvey defaults to 15.
+            current_page: Zero-based page number.
+            fields: Response columns to return. The columns LimeSurvey needs to
+                describe each response, like ``id`` and ``submitdate``, are always
+                included.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+            unnest_files: Whether to list the files of a single file upload
+                column in ``fields``, one entry per file.
+
+        Returns:
+            The page of responses, or of files if ``unnest_files`` is set.
+
+        .. note::
+           The columns of each response depend on the survey, so they aren't typed.
+
+        .. minlimesurvey:: 7.8.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        page: dict[str, int] = {}
+        if page_size is not None:
+            page["pageSize"] = page_size
+        if current_page is not None:
+            page["currentPage"] = current_page
+
+        body: dict[str, Any] = {
+            "filters": filters,
+            "sort": sort,
+            "page": page or None,
+            "fields": fields,
+            "language": language,
+            "unnestFiles": unnest_files or None,
+        }
+        response = self._client.make_request(
+            "POST",
+            f"/rest/v1/survey-responses/{survey_id}",
+            json={key: value for key, value in body.items() if value is not None},
+        )
+        return response.json()
+
+    def patch(
+        self,
+        survey_id: int,
+        patch_operations: Sequence[Mapping[str, Any]],
+    ) -> RESTSurveyResponsesPatchResult:
+        """Apply patch operations to the responses of a survey.
+
+        Args:
+            survey_id: Survey ID.
+            patch_operations: Patch operations, applied in order. Each one has:
+
+                - ``entity``: ``response``, or ``response-file`` for all the files
+                  uploaded in a response.
+                - ``op``: ``update`` or ``delete``. Files can only be deleted.
+                - ``id``: Response ID.
+                - ``props``: For updates, the new values keyed by response column
+                  name.
+
+        Returns:
+            The number of operations applied, and the errors of those that failed.
+
+        .. warning::
+           LimeSurvey applies each operation separately and doesn't fail the request
+           if one of them does, for example because the response doesn't exist. Check
+           the result for ``exceptionErrors`` and ``validationErrors``.
+
+        .. note::
+           Deleting the files of a response removes them from the server, but the
+           response still lists them, with ``(deleted)`` added to their names. The
+           operation fails if the response has no files left to delete.
+
+        Examples:
+            >>> client.responses.patch(  # xdoctest: +SKIP
+            ...     12345,
+            ...     [
+            ...         {
+            ...             "entity": "response",
+            ...             "op": "update",
+            ...             "id": 1,
+            ...             "props": {"submitdate": "2026-01-01 00:00:00"},
+            ...         },
+            ...         {"entity": "response", "op": "delete", "id": 2},
+            ...     ],
+            ... )
+            {'operationsApplied': 2}
+
+        .. minlimesurvey:: 6.16.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "PATCH",
+            f"/rest/v1/survey-responses/{survey_id}",
+            json={"patch": patch_operations},
+        )
+        return response.json()
+
+    def export(
+        self,
+        survey_id: int,
+        *,
+        export_format: Literal[
+            "csv",
+            "html",
+            "pdf",
+            "excel",
+            "word",
+            "json",
+            "spss",
+            "stata",
+            "r_syntax",
+            "r_data",
+        ] = "csv",
+        language: str | None = None,
+        answer_format: Literal["long", "short"] | None = None,
+        csv_separator: Literal[",", ";", "\t"] | None = None,
+        filters: Sequence[Mapping[str, Any]] | None = None,
+    ) -> bytes:
+        """Export the responses of a survey to a file.
+
+        Args:
+            survey_id: Survey ID.
+            export_format: Format of the exported file.
+            language: Language of the question and answer texts. Defaults to the
+                survey's base language.
+            answer_format: Whether to export the full answer texts (``long``) or
+                the answer codes (``short``).
+            csv_separator: Field separator, for CSV exports.
+            filters: Filters, in the same format as for :meth:`list_`.
+                All responses are exported if not given.
+
+        Returns:
+            The content of the exported file.
+
+        .. minlimesurvey:: 7.0.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        body: dict[str, Any] = {
+            "type": export_format,
+            "language": language,
+            "answerFormat": answer_format,
+            "csvSeparator": csv_separator,
+            "filters": filters,
+        }
+        response = self._client.make_request(
+            "POST",
+            f"/rest/v1/survey-responses-export/{survey_id}",
+            json={key: value for key, value in body.items() if value is not None},
+        )
+        return response.content
+
+
+class RESTClient:  # ruff: ignore[too-many-public-methods]
     """LimeSurvey REST API client.
 
     Retrieves a session ID, used for authentication, the first time it is needed.
@@ -221,6 +453,14 @@ class RESTClient:
             "User-Agent": self.USER_AGENT,
         }
         self.__credentials: tuple[str, str] | None = (username, password)
+
+    @cached_property
+    def responses(self) -> RESTResponses:
+        """Operations on survey responses.
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return RESTResponses(self)
 
     @property
     def _auth_headers(self) -> dict[str, str]:
@@ -577,6 +817,9 @@ class RESTClient:
     ) -> RESTSurveyResponsesPage | RESTSurveyFilesPage:
         """Get one page of the responses of a survey.
 
+        Same as :meth:`~citric.rest.RESTResponses.list_`, available as
+        ``client.responses.list_``.
+
         Args:
             survey_id: Survey ID.
             filters: Filters, each a mapping with ``key`` (response column names),
@@ -602,26 +845,16 @@ class RESTClient:
 
         .. versionadded:: 3.0.0
         """
-        page: dict[str, int] = {}
-        if page_size is not None:
-            page["pageSize"] = page_size
-        if current_page is not None:
-            page["currentPage"] = current_page
-
-        body: dict[str, Any] = {
-            "filters": filters,
-            "sort": sort,
-            "page": page or None,
-            "fields": fields,
-            "language": language,
-            "unnestFiles": unnest_files or None,
-        }
-        response = self.make_request(
-            "POST",
-            f"/rest/v1/survey-responses/{survey_id}",
-            json={key: value for key, value in body.items() if value is not None},
+        return self.responses.list_(
+            survey_id,
+            filters=filters,
+            sort=sort,
+            page_size=page_size,
+            current_page=current_page,
+            fields=fields,
+            language=language,
+            unnest_files=unnest_files,
         )
-        return response.json()
 
     def export_survey_responses(
         self,
@@ -646,6 +879,9 @@ class RESTClient:
     ) -> bytes:
         """Export the responses of a survey to a file.
 
+        Same as :meth:`~citric.rest.RESTResponses.export`, available as
+        ``client.responses.export``.
+
         Args:
             survey_id: Survey ID.
             export_format: Format of the exported file.
@@ -664,19 +900,14 @@ class RESTClient:
 
         .. versionadded:: 3.0.0
         """
-        body: dict[str, Any] = {
-            "type": export_format,
-            "language": language,
-            "answerFormat": answer_format,
-            "csvSeparator": csv_separator,
-            "filters": filters,
-        }
-        response = self.make_request(
-            "POST",
-            f"/rest/v1/survey-responses-export/{survey_id}",
-            json={key: value for key, value in body.items() if value is not None},
+        return self.responses.export(
+            survey_id,
+            export_format=export_format,
+            language=language,
+            answer_format=answer_format,
+            csv_separator=csv_separator,
+            filters=filters,
         )
-        return response.content
 
     def get_statistics_overview(
         self,

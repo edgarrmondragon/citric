@@ -232,7 +232,7 @@ def skip_member_filter(
     Returns:
         Whether to skip the member.
     """
-    if name in {"citric.client", "citric.rest"} or name in REMOVED_MEMBERS:
+    if name in {"citric.client", "citric.rest.RESTClient"} or name in REMOVED_MEMBERS:
         skip = True
     return skip
 

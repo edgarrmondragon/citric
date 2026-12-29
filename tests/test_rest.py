@@ -529,6 +529,53 @@ def test_get_survey_responses_overloads(
     )
 
 
+def test_responses_list_overloads(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test the return type of `responses.list_` for each `unnest_files` type."""
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="POST",
+    ).respond_with_json({})
+
+    assert_type(rest_client.responses.list_(12345), RESTSurveyResponsesPage)
+    assert_type(
+        rest_client.responses.list_(12345, unnest_files=True),
+        RESTSurveyFilesPage,
+    )
+
+
+def test_patch_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
+    """Test patching survey responses, passing through the operation errors."""
+    operations = [
+        {
+            "entity": "response",
+            "op": "update",
+            "id": 1,
+            "props": {"submitdate": "2026-01-01 00:00:00"},
+        },
+        {"entity": "response", "op": "delete", "id": 2},
+    ]
+    result = {
+        "operationsApplied": 1,
+        "exceptionErrors": [
+            {
+                "error": "Response not found",
+                "code": 0,
+                "entity": "response",
+                "id": "2",
+                "op": "delete",
+                "context": {"id": "12345"},
+            },
+        ],
+    }
+    httpserver.expect_request(
+        "/rest/v1/survey-responses/12345",
+        method="PATCH",
+        json={"patch": operations},
+    ).respond_with_json(result)
+
+    assert rest_client.responses.patch(12345, operations) == result
+
+
 def test_export_survey_responses(rest_client: RESTClient, httpserver: HTTPServer):
     """Test exporting survey responses, only sending the given options."""
     bodies: list[dict] = []

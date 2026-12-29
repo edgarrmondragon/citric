@@ -70,6 +70,9 @@ __all__ = [
     "RESTSurveyResponsesMeta",
     "RESTSurveyResponsesPage",
     "RESTSurveyResponsesPagination",
+    "RESTSurveyResponsesPatchExceptionError",
+    "RESTSurveyResponsesPatchResult",
+    "RESTSurveyResponsesPatchValidationError",
     "RESTVersionInfo",
     "RPCResponse",
     "ReadableFile",
@@ -1803,6 +1806,72 @@ class RESTSurveyResponsesPage(TypedDict):
 
     _meta: RESTSurveyResponsesMeta
     """Pagination, filters and sort."""
+
+
+class RESTSurveyResponsesPatchExceptionError(TypedDict):
+    """A survey responses patch operation that failed while being applied.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    error: str | None
+    """The error message."""
+
+    code: int
+    """The code of the PHP exception."""
+
+    entity: str
+    """The entity of the operation."""
+
+    id: str | None
+    """The ID given in the operation, always as a string."""
+
+    op: str
+    """The type of the operation."""
+
+    context: dict[str, Any]
+    """The context of the operation, with the survey ID."""
+
+
+class RESTSurveyResponsesPatchValidationError(TypedDict):
+    """A survey responses patch operation that LimeSurvey rejected as invalid.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    error: str
+    """The error message."""
+
+    systemErrors: list[str]
+    """The reasons why the operation is invalid."""
+
+    entity: str
+    """The entity of the operation."""
+
+    id: Any
+    """The ID given in the operation, unchanged."""
+
+    op: str
+    """The type of the operation."""
+
+    context: dict[str, Any]
+    """The context of the operation, with the survey ID."""
+
+
+class RESTSurveyResponsesPatchResult(TypedDict):
+    """Result of patching survey responses with the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    operationsApplied: int
+    """Number of operations applied."""
+
+    validationErrors: NotRequired[list[RESTSurveyResponsesPatchValidationError]]
+    """The operations that were rejected as invalid, if any."""
+
+    exceptionErrors: NotRequired[list[RESTSurveyResponsesPatchExceptionError]]
+    """The operations that failed while being applied, if any."""
 
 
 class RESTSurveyFile(TypedDict):
