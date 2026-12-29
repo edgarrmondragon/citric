@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from citric.transport.protocol import HTTPResponse, HTTPTransport
     from citric.types.rest import (
         RESTLanguage,
+        RESTResponseFilter,
         RESTSiteSettings,
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
@@ -208,6 +209,7 @@ class RESTResponses:
         survey_id: int,
         *,
         filters: Sequence[Mapping[str, Any]] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
         sort: Mapping[str, Any] | None = None,
         page_size: int | None = None,
         current_page: int | None = None,
@@ -222,6 +224,7 @@ class RESTResponses:
         survey_id: int,
         *,
         filters: Sequence[Mapping[str, Any]] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
         sort: Mapping[str, Any] | None = None,
         page_size: int | None = None,
         current_page: int | None = None,
@@ -236,6 +239,7 @@ class RESTResponses:
         survey_id: int,
         *,
         filters: Sequence[Mapping[str, Any]] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
         sort: Mapping[str, Any] | None = None,
         page_size: int | None = None,
         current_page: int | None = None,
@@ -249,6 +253,7 @@ class RESTResponses:
         survey_id: int,
         *,
         filters: Sequence[Mapping[str, Any]] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
         sort: Mapping[str, Any] | None = None,
         page_size: int | None = None,
         current_page: int | None = None,
@@ -262,6 +267,10 @@ class RESTResponses:
             survey_id: Survey ID.
             filters: Filters, each a mapping with ``key`` (response column names),
                 ``filterMethod`` (e.g. ``equal`` or ``contain``) and ``value``.
+            filter_set: Filters by question, survey data or participant. They are
+                combined from first to last, so ``a``, ``b`` and ``or c`` match
+                ``(a and b) or c``. Responses must match both ``filters`` and
+                ``filter_set``, if given.
             sort: Sort definition, as accepted by LimeSurvey.
             page_size: Number of responses per page. LimeSurvey defaults to 15.
             current_page: Zero-based page number.
@@ -279,7 +288,28 @@ class RESTResponses:
         .. note::
            The columns of each response depend on the survey, so they aren't typed.
 
+        .. warning::
+           LimeSurvey ignores the items of ``filter_set`` without a value to match,
+           like a ``text``, instead of rejecting them. Versions older than 7.9.0
+           ignore ``filter_set`` altogether. Both can return more responses than
+           expected.
+
+        Examples:
+            >>> client.responses.list_(  # xdoctest: +SKIP
+            ...     12345,
+            ...     filter_set=[
+            ...         {"source": "question", "qid": 1, "text": "coffee"},
+            ...         {
+            ...             "source": "surveyData",
+            ...             "field": "submitdate",
+            ...             "dateFrom": "2026-01-01",
+            ...         },
+            ...     ],
+            ... )
+
         .. minlimesurvey:: 7.8.0
+
+        .. minlimesurveyparam:: 7.9.0 filter_set
 
         .. versionadded:: NEXT_VERSION
         """
@@ -291,6 +321,7 @@ class RESTResponses:
 
         body: dict[str, Any] = {
             "filters": filters,
+            "filterSet": filter_set,
             "sort": sort,
             "page": page or None,
             "fields": fields,
@@ -381,6 +412,7 @@ class RESTResponses:
         answer_format: Literal["long", "short"] | None = None,
         csv_separator: Literal[",", ";", "\t"] | None = None,
         filters: Sequence[Mapping[str, Any]] | None = None,
+        filter_set: Sequence[RESTResponseFilter] | None = None,
     ) -> bytes:
         """Export the responses of a survey to a file.
 
@@ -394,11 +426,15 @@ class RESTResponses:
             csv_separator: Field separator, for CSV exports.
             filters: Filters, in the same format as for :meth:`list_`.
                 All responses are exported if not given.
+            filter_set: Filters by question, survey data or participant, as for
+                :meth:`list_`.
 
         Returns:
             The content of the exported file.
 
         .. minlimesurvey:: 7.0.0
+
+        .. minlimesurveyparam:: 7.9.0 filter_set
 
         .. versionadded:: NEXT_VERSION
         """
@@ -408,6 +444,7 @@ class RESTResponses:
             "answerFormat": answer_format,
             "csvSeparator": csv_separator,
             "filters": filters,
+            "filterSet": filter_set,
         }
         response = self._client.make_request(
             "POST",
