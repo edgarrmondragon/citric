@@ -1,0 +1,5 @@
+kind: Typing
+body: Fix the type of `usecaptcha` in `citric.types.SurveyProperties`, which is one of LimeSurvey's CAPTCHA codes
+time: 2026-12-30T05:00:00.000000Z
+custom:
+    Issue: "1929"
