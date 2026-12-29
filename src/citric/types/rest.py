@@ -15,6 +15,7 @@ else:
 __all__ = [
     "RESTAnswer",
     "RESTAnswerL10n",
+    "RESTLanguage",
     "RESTQuestion",
     "RESTQuestionGroup",
     "RESTQuestionGroupL10n",
@@ -45,6 +46,7 @@ __all__ = [
     "RESTSurveyResponsesPatchExceptionError",
     "RESTSurveyResponsesPatchResult",
     "RESTSurveyResponsesPatchValidationError",
+    "RESTTranslations",
     "RESTVersionInfo",
 ]
 
@@ -879,3 +881,59 @@ class RESTSurveyImageUploadResult(TypedDict):
     # LimeSurvey 7.12.0 no longer returns this key
     allFilesInDir: NotRequired[list[RESTSurveyImage]]
     """All the images uploaded to the survey, including the new one."""
+
+
+class RESTLanguage(TypedDict):
+    """A language supported by LimeSurvey, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    description: str
+    """Name of the language."""
+
+    nativedescription: str
+    """Name of the language in the language itself, possibly with HTML entities."""
+
+    rtl: bool
+    """Whether the language is written from right to left."""
+
+    dateformat: int
+    """ID of the default date format of the language."""
+
+    radixpoint: Literal[0, 1]
+    """Default decimal separator, either a dot (``0``) or a comma (``1``)."""
+
+    momentjs: NotRequired[str | None]
+    """Moment.js locale."""
+
+    cldr: NotRequired[str]
+    """CLDR locale, if it differs from the language code."""
+
+    bcp47: NotRequired[str]
+    """BCP 47 language tag, if it differs from the language code.
+
+    .. minlimesurveyattribute:: 7.2.0
+    """
+
+    fdow: NotRequired[Literal[0, 1, 2, 3, 4, 5, 6]]
+    """First day of the week, from ``0`` (Sunday) to ``6`` (Saturday).
+
+    .. minlimesurveyattribute:: 7.7.0
+    """
+
+
+class RESTTranslations(TypedDict):
+    """Translations of LimeSurvey's interface, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    translations: dict[str, str]
+    """The translated texts, keyed by the English ones."""
+
+    languages: dict[str, RESTLanguage]
+    """The languages supported by LimeSurvey, keyed by language code.
+
+    See :meth:`citric.rest.RESTI18n.get_languages`.
+    """

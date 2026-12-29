@@ -10,6 +10,7 @@ import contextlib
 import io
 import json
 import operator
+import uuid
 from typing import TYPE_CHECKING
 
 import pytest
@@ -20,6 +21,7 @@ from typeguard import check_type
 from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
 from citric.types.rest import (
+    RESTLanguage,
     RESTStatisticsGlance,
     RESTStatisticsOverviewResponse,
     RESTStatisticsPage,
@@ -29,6 +31,7 @@ from citric.types.rest import (
     RESTSurveyImportResult,
     RESTSurveyResponsesPage,
     RESTSurveyResponsesPatchResult,
+    RESTTranslations,
     RESTVersionInfo,
 )
 from tests.fixtures import fieldname_from_question
@@ -370,6 +373,33 @@ def test_get_survey_groups(rest_client: RESTClient):
     """Test getting the survey groups."""
     groups = check_type(rest_client.get_survey_groups(), RESTSurveyGroupList)
     assert groups["surveyGroups"]
+
+
+@pytest.mark.integration_test
+def test_i18n(rest_client: RESTClient, server_version: semver.Version):
+    """Test getting translations and languages, and reporting missing translations."""
+    if server_version < semver.Version(6, 15, 0):  # pragma: no cover
+        pytest.skip("REST translations require LimeSurvey 6.15.0")
+
+    result = check_type(rest_client.i18n.get("es"), RESTTranslations)
+    assert result["translations"]["Spanish"] == "Español"
+
+    with pytest.raises(LimeSurveyApiError, match="Translation file not found"):
+        rest_client.i18n.get("zz")
+
+    languages = check_type(
+        rest_client.i18n.get_languages("es"),
+        dict[str, RESTLanguage],
+    )
+    assert languages == result["languages"]
+    assert languages["ar"]["rtl"] is True
+    # Some versions of LimeSurvey ignore the requested language
+    assert languages["es"]["description"] in {"Spanish", "Español"}
+
+    text = f"Citric test {uuid.uuid4()}"
+    message = rest_client.i18n.add_missing([text, "Spanish"])
+    assert f"saved: {text}." in message
+    assert "already exist: Spanish." in message
 
 
 @pytest.mark.integration_test

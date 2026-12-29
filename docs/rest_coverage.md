@@ -18,3 +18,6 @@
 | `GET /rest/v1/version-info` | [Yes](citric.RESTClient.get_version_info) |
 | `GET /rest/v1/survey-groups` | [Yes](citric.RESTClient.get_survey_groups) |
 | `GET /rest/v1/survey-group-list` | [Yes](citric.RESTClient.get_survey_groups) |
+| `GET /rest/v1/i18n/{lang}` | [Yes](citric.rest.RESTI18n.get) |
+| `GET /rest/v1/i18n-refresh-languages/{lang}` | [Yes](citric.rest.RESTI18n.get_languages) |
+| `POST /rest/v1/i18n-missing` | [Yes](citric.rest.RESTI18n.add_missing) |

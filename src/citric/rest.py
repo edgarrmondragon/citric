@@ -23,7 +23,7 @@ import uuid
 from functools import cached_property
 from importlib import metadata
 from typing import TYPE_CHECKING, Any, Type, overload  # ruff: ignore[deprecated-import]
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 from citric.exceptions import LimeSurveyApiError
 from citric.transport._constants import DEFAULT_TIMEOUT
@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 
     from citric.transport.protocol import HTTPResponse, HTTPTransport
     from citric.types.rest import (
+        RESTLanguage,
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
         RESTStatisticsPage,
@@ -51,11 +52,13 @@ if TYPE_CHECKING:
         RESTSurveyImportResult,
         RESTSurveyResponsesPage,
         RESTSurveyResponsesPatchResult,
+        RESTTranslations,
         RESTVersionInfo,
     )
 
 __all__ = [
     "RESTClient",
+    "RESTI18n",
     "RESTResponses",
     "RESTSurveys",
 ]
@@ -615,6 +618,106 @@ class RESTSurveys:
         return result
 
 
+class RESTI18n:
+    """Operations on the translations of LimeSurvey's interface.
+
+    Use it through :attr:`citric.RESTClient.i18n` instead of creating it directly.
+
+    Args:
+        client: The REST client used to make the requests.
+
+    .. minlimesurvey:: 6.15.0
+
+    .. versionadded:: NEXT_VERSION
+    """
+
+    def __init__(self, client: RESTClient) -> None:
+        self._client = client
+
+    def get(self, language: str) -> RESTTranslations:
+        """Get the translations of LimeSurvey's interface to a language.
+
+        Args:
+            language: Language code, like ``es`` or ``pt-BR``.
+
+        Returns:
+            The translations, and the languages supported by LimeSurvey.
+
+        Raises:
+            citric.exceptions.LimeSurveyApiError: If LimeSurvey can't load the
+                translations, for example because it doesn't support the language.
+
+        .. minlimesurvey:: 6.15.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/i18n/{quote(language, safe='')}",
+        )
+        [result] = response.json()
+        # Errors don't fail the request, and are returned in place of the translations
+        translations = result["translations"]
+        if "error" in translations and translations.keys() & {"path", "exception"}:
+            raise LimeSurveyApiError(translations["error"])
+        return result
+
+    def get_languages(self, language: str) -> dict[str, RESTLanguage]:
+        """Get the languages supported by LimeSurvey.
+
+        Args:
+            language: Code of the language to get the names of the languages in.
+
+        Returns:
+            The supported languages, keyed by language code.
+
+        .. note::
+           Some versions of LimeSurvey, like 7.16.0, ignore ``language`` and return
+           the names in English. Look them up in the translations returned by
+           :meth:`get` instead.
+
+        .. minlimesurvey:: 6.15.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/i18n-refresh-languages/{quote(language, safe='')}",
+        )
+        return response.json()
+
+    def add_missing(self, keys: Sequence[str]) -> str:
+        """Report texts that are missing from LimeSurvey's translations.
+
+        This is meant for the development of LimeSurvey. It doesn't translate the
+        texts, only adds the ones without a German translation to
+        ``application/helpers/editorTranslations.php``, in the server.
+
+        Args:
+            keys: Texts to translate, in English.
+
+        Returns:
+            A message listing the texts that were added, and the existing ones.
+
+        Raises:
+            citric.exceptions.LimeSurveyApiError: If LimeSurvey can't write the file.
+
+        .. minlimesurvey:: 6.15.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "POST",
+            "/rest/v1/i18n-missing",
+            json={"keys": keys},
+        )
+        message = response.json()["message"]
+        # Errors don't fail the request
+        if message.startswith("Error:"):
+            raise LimeSurveyApiError(message)
+        return message
+
+
 class RESTClient:  # ruff: ignore[too-many-public-methods]
     """LimeSurvey REST API client.
 
@@ -679,6 +782,16 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
             "User-Agent": self.USER_AGENT,
         }
         self.__credentials: tuple[str, str] | None = (username, password)
+
+    @cached_property
+    def i18n(self) -> RESTI18n:
+        """Operations on the translations of LimeSurvey's interface.
+
+        .. minlimesurvey:: 6.15.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return RESTI18n(self)
 
     @cached_property
     def surveys(self) -> RESTSurveys:
