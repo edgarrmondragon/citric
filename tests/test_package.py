@@ -10,6 +10,8 @@ from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
 import citric
+import citric.types
+import citric.types.rest
 
 
 def test_version() -> None:
@@ -32,3 +34,13 @@ def test_python_classifiers() -> None:
     )
     requires_python = SpecifierSet(data["project"]["requires-python"])
     assert all(v in requires_python for v in versions)
+
+
+def test_rest_types_reexported() -> None:
+    """Test that the REST types can still be imported from `citric.types`."""
+    names = citric.types.rest.__all__
+    assert set(names) <= set(citric.types.__all__)
+    assert all(
+        getattr(citric.types, name) is getattr(citric.types.rest, name)
+        for name in names
+    )

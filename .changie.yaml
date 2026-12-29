@@ -63,6 +63,9 @@ replacements:
 - path: src/citric/transport/*.py
   find: "NEXT_VERSION"
   replace: "{{.VersionNoPrefix}}"
+- path: src/citric/types/*.py
+  find: "NEXT_VERSION"
+  replace: "{{.VersionNoPrefix}}"
 - path: .github/ISSUE_TEMPLATE/BUG.yml
   find: "^      placeholder: \".*\"$"
   replace: "      placeholder: \"{{.VersionNoPrefix}}\""

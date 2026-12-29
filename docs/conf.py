@@ -191,9 +191,9 @@ redirects = {
 REMOVED_MEMBERS = {
     # LimeSurvey 7.15.0 only returns the public owner fields in survey details
     # TODO(edgarrmondragon): Remove these entries along with the fields in
-    # citric.types.RESTSurveyOwner
+    # citric.types.rest.RESTSurveyOwner
     # https://github.com/LimeSurvey/LimeSurvey/blob/5e681943ae3202d8a87172b422697d230d87b0fb/application/libraries/Api/Command/V1/Transformer/Output/TransformerOutputSurveyDetail.php#L242-L248
-    f"citric.types.RESTSurveyOwner.{key}"
+    f"citric.types.rest.RESTSurveyOwner.{key}"
     for key in (
         "parentId",
         "lang",
@@ -232,6 +232,9 @@ def skip_member_filter(
     Returns:
         Whether to skip the member.
     """
+    # Re-exported from citric.types.rest, where they are documented
+    if name.startswith("citric.types.REST"):
+        skip = True
     if name in {"citric.client", "citric.rest.RESTClient"} or name in REMOVED_MEMBERS:
         skip = True
     return skip

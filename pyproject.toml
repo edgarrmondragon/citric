@@ -203,7 +203,7 @@ per-file-ignores."docs/notebooks/*" = [
 per-file-ignores."src/*" = [
   "PD", # pandas-vet
 ]
-per-file-ignores."src/citric/types.py" = [
+per-file-ignores."src/citric/types/*.py" = [
   "TC", # type-checking
 ]
 per-file-ignores."tests/*" = [
@@ -330,7 +330,7 @@ package = [
 [tool.coverage.report]
 precision = 2
 omit = [
-  "src/citric/types.py",
+  "src/citric/types/*.py",
 ]
 exclude_also = [
   "if (t\\.)?TYPE_CHECKING:",

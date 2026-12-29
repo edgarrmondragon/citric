@@ -23,7 +23,7 @@ Report-only. Don't edit code, commit or push unless the user asks afterwards.
 | :-- | :-- |
 | RPC method `snake_case_name` in `remotecontrol_handle.php` | Method of the same name on `citric.Client` in `src/citric/client.py` |
 | REST route `VERB /rest/v1/...` | Method on the REST client in `src/citric/rest.py` |
-| Response fields | TypedDicts in `src/citric/types.py` |
+| Response fields | TypedDicts in `src/citric/types/_rpc.py` (RPC) and `src/citric/types/rest.py` (REST) |
 
 Search for each added, removed or re-signed item with Grep. For every one, classify it as:
 
@@ -41,7 +41,7 @@ gh api "repos/LimeSurvey/LimeSurvey/compare/<base-tag>...<target-tag>" \
   --jq '.files[] | select(.filename | test("<name>")) | .patch'
 ```
 
-Compare it with the matching TypedDict in `src/citric/types.py`. Follow [dev-tasks.md](../../../docs/contributing/dev-tasks.md#fix-or-add-fields-in-a-typed-dictionary) for how narrow to make types, and `NotRequired` for fields that only exist in newer versions. Refactors that don't change the output shape aren't drift.
+Compare it with the matching TypedDict in `src/citric/types/`. Follow [dev-tasks.md](../../../docs/contributing/dev-tasks.md#fix-or-add-fields-in-a-typed-dictionary) for how narrow to make types, and `NotRequired` for fields that only exist in newer versions. Refactors that don't change the output shape aren't drift.
 
 ## 4. Separate upstream bugs
 

@@ -18,6 +18,6 @@ Citric is a Python client for the LimeSurvey RemoteControl 2 (JSON-RPC) and REST
 - Tooling is [uv](https://docs.astral.sh/uv/), [Nox](https://nox.thea.codes/) (`./noxfile.py -l` lists sessions) and [prek](https://github.com/j178/prek) for style checks (`prek run --all-files`).
 - Unit tests: `./noxfile.py -s test`. Integration tests need Docker: `./noxfile.py -s integration -- -k <name>`.
 - Type checks run four checkers: `./noxfile.py -s typing`.
-- Types in `src/citric/types.py` are validated against real server responses with typeguard in the integration tests. Keep them as narrow as the LimeSurvey source allows.
+- Types in `src/citric/types/` are validated against real server responses with typeguard in the integration tests. Keep them as narrow as the LimeSurvey source allows.
 - Add a changelog entry with `changie new` for user-facing changes.
 - Don't commit, push, or remove Docker containers you didn't start without asking.
