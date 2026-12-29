@@ -308,6 +308,121 @@ def test_import_survey(client: citric.Client, subtests: pytest.Subtests):
 
 
 @pytest.mark.integration_test
+def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subtests):
+    """Test importing a survey composed with `citric.objects.Survey`."""
+    survey = citric.objects.Survey(
+        language="en",
+        title="Composed Survey",
+        groups=[
+            citric.objects.QuestionGroup(
+                title="First group",
+                questions=[
+                    citric.objects.Question(
+                        title="Q1",
+                        type=enums.QuestionType.LONG_FREE_TEXT,
+                        l10ns={"en": citric.objects.QuestionL10n(question="Tell us")},
+                    ),
+                    citric.objects.Question(
+                        title="Q2",
+                        type=enums.QuestionType.RADIO_BUTTONS_LIST,
+                        l10ns={"en": citric.objects.QuestionL10n(question="Pick one")},
+                        attributes={"answer_order": "random"},
+                        answer_options=[
+                            citric.objects.AnswerOption(code="A1", l10ns={"en": "One"}),
+                            citric.objects.AnswerOption(code="A2", l10ns={"en": "Two"}),
+                        ],
+                    ),
+                ],
+            ),
+            citric.objects.QuestionGroup(
+                title="Second group",
+                questions=[
+                    citric.objects.Question(
+                        title="Q3",
+                        type=enums.QuestionType.CHECKBOXES_MULTIPLE_CHOICE,
+                        l10ns={
+                            "en": citric.objects.QuestionL10n(question="Pick many"),
+                            "es": citric.objects.QuestionL10n(question="Elige varias"),
+                        },
+                        subquestions=[
+                            citric.objects.Question(
+                                title="SQ1",
+                                type=enums.QuestionType.LONG_FREE_TEXT,
+                                l10ns={
+                                    "en": citric.objects.QuestionL10n(question="Red"),
+                                    "es": citric.objects.QuestionL10n(question="Rojo"),
+                                },
+                                attributes={"cssclass": "red"},
+                            ),
+                            citric.objects.Question(
+                                title="SQ2",
+                                type=enums.QuestionType.LONG_FREE_TEXT,
+                                l10ns={
+                                    "en": citric.objects.QuestionL10n(question="Blue"),
+                                    "es": citric.objects.QuestionL10n(question="Azul"),
+                                },
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    survey_id = client.import_survey(survey.to_lss())
+    try:
+        with subtests.test(msg="survey title"):
+            props = client.get_language_properties(survey_id)
+            assert props["surveyls_title"] == "Composed Survey"
+
+        with subtests.test(msg="groups"):
+            groups = client.list_groups(survey_id)
+            assert {g["group_name"] for g in groups} == {"First group", "Second group"}
+
+        questions = client.list_questions(survey_id)
+        with subtests.test(msg="questions"):
+            titles = sorted(q["title"] for q in questions)
+            assert titles == ["Q1", "Q2", "Q3", "SQ1", "SQ2"]
+
+        with subtests.test(msg="translated questions and subquestions"):
+            texts = {
+                q["title"]: q["question"]
+                for q in client.list_questions(survey_id, language="es")
+            }
+            assert texts["Q3"] == "Elige varias"
+            assert texts["SQ1"] == "Rojo"
+            assert texts["SQ2"] == "Azul"
+
+        with subtests.test(msg="answer options"):
+            q2 = next(q for q in questions if q["title"] == "Q2")
+            question_props = client.get_question_properties(
+                q2["qid"],
+                settings=["answeroptions"],
+            )
+            assert set(question_props["answeroptions"]) == {"A1", "A2"}
+
+        with subtests.test(msg="question attributes"):
+            question_props = client.get_question_properties(
+                q2["qid"],  # pyright: ignore[reportPossiblyUnboundVariable]
+                settings=["attributes"],
+            )
+            attributes = question_props["attributes"]
+            assert isinstance(attributes, dict)
+            assert attributes["answer_order"] == "random"
+
+        with subtests.test(msg="subquestion attributes"):
+            sq1 = next(q for q in questions if q["title"] == "SQ1")
+            attributes = client.get_question_properties(
+                sq1["qid"],
+                settings=["attributes"],
+            )["attributes"]
+            assert isinstance(attributes, dict)
+            assert attributes["cssclass"] == "red"
+    finally:
+        client.delete_survey(survey_id)
+
+
+@pytest.mark.integration_test
 def test_copy_survey_destination_id(client: citric.Client, survey_id: int):
     """Test copying a survey with a destination survey ID."""
     # Copy a survey, specifying a new survey ID
