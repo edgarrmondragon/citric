@@ -1246,7 +1246,7 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
        The REST API is still in early development, so the client is subject to changes.
 
     Args:
-        url: LimeSurvey server URL. For example, ``http://www.yourdomain.com/rest/v1``.
+        url: LimeSurvey server URL. For example, ``http://www.yourdomain.com``.
         username: LimeSurvey user name.
         password: LimeSurvey password.
         transport: An :doc:`HTTP transport </guide/transports>` implementation.

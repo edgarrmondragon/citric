@@ -1,0 +1,5 @@
+kind: Documentation
+body: Document that the URL of `RESTClient` should not include `/rest/v1`, and fix the REST example in the cookbook
+time: 2026-12-30T02:00:00.000000Z
+custom:
+    Issue: "1964"
