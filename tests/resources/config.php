@@ -32,7 +32,7 @@ return array(
         ),
     ),
     'config' => array(
-        'publicurl' => '',
+        'publicurl' => 'http://localhost:8080',
         'debug' => 0,
         'debugsql' => 1,
         'RPCInterface' => 'json',

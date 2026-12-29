@@ -34,6 +34,7 @@ from citric.types.rest import (
     RESTSurveyImportResult,
     RESTSurveyResponsesPage,
     RESTSurveyResponsesPatchResult,
+    RESTSurveyTemplate,
     RESTTranslations,
     RESTUser,
     RESTUserDetail,
@@ -150,6 +151,37 @@ def test_upload_image(
 
     with pytest.raises(LimeSurveyApiError, match="not a supported image format"):
         rest_client.surveys.upload_image(survey_id, "logo.png", io.BytesIO(b"text"))
+
+
+@pytest.mark.integration_test
+def test_get_template(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test getting the rendered page of a survey."""
+    # Older versions request the page from the URL used by the client, and its port
+    # isn't available inside the container
+    if server_version < semver.Version(7, 10, 0):
+        with pytest.raises(LimeSurveyApiError, match="could not be retrieved"):
+            rest_client.surveys.get_template(survey_id)
+        return
+
+    client.add_language(survey_id, "es")
+
+    result = check_type(
+        rest_client.surveys.get_template(survey_id),
+        RESTSurveyTemplate,
+    )
+    assert result["title"] == "Test Survey"
+    assert '<html lang="en"' in result["template"]
+
+    result = check_type(
+        rest_client.surveys.get_template(survey_id, language="es"),
+        RESTSurveyTemplate,
+    )
+    assert '<html lang="es"' in result["template"]
 
 
 @pytest.mark.integration_test

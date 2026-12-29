@@ -9,6 +9,8 @@
 | `PATCH /rest/v1/survey-detail/{survey_id}` | [Yes](citric.rest.RESTSurveys.patch) |
 | `POST /rest/v1/survey-import` | [Yes](citric.rest.RESTSurveys.import_) |
 | `POST /rest/v1/file-upload-survey-image/{survey_id}` | [Yes](citric.rest.RESTSurveys.upload_image) |
+| `GET /rest/v1/survey-template/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_template) |
+| `POST /rest/v1/survey-template/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_template) |
 | `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.list_) |
 | `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.patch) |
 | `POST /rest/v1/survey-responses-export/{survey_id}` | [Yes](citric.rest.RESTResponses.export) |

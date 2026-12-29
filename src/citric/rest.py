@@ -55,6 +55,7 @@ if TYPE_CHECKING:
         RESTSurveyImportResult,
         RESTSurveyResponsesPage,
         RESTSurveyResponsesPatchResult,
+        RESTSurveyTemplate,
         RESTTranslations,
         RESTUser,
         RESTUserDetail,
@@ -839,6 +840,49 @@ class RESTSurveys:
             files={"file": (f"survey.{file_type}", file)},
         )
         return response.json()
+
+    def get_template(
+        self,
+        survey_id: int,
+        *,
+        language: str | None = None,
+    ) -> RESTSurveyTemplate:
+        """Get the page of a survey, rendered with its theme.
+
+        Args:
+            survey_id: Survey ID.
+            language: Language to render the survey in. Defaults to the survey's
+                base language.
+
+        Returns:
+            The HTML of the page, and the title and description of the survey.
+
+        Raises:
+            citric.exceptions.LimeSurveyApiError: If LimeSurvey can't render the
+                page.
+
+        .. note::
+           LimeSurvey renders the page by requesting it from its own public URL, so it
+           must be able to reach it. LimeSurvey 7.10.0 and later also require either
+           the ``publicurl`` setting, or a list of allowed hosts and the default port.
+
+        .. minlimesurvey:: 6.6.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        path = f"/rest/v1/survey-template/{survey_id}"
+        response = (
+            self._client.make_request("GET", path)
+            if language is None
+            else self._client.make_request("POST", path, json={"language": language})
+        )
+        result = response.json()
+        # Older versions don't fail the request, and return an empty template
+        template = result.get("template")
+        if not template or not isinstance(template, str):
+            msg = "Survey template could not be retrieved"
+            raise LimeSurveyApiError(msg)
+        return result
 
     def upload_image(
         self,
