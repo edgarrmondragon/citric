@@ -7,24 +7,9 @@ from __future__ import annotations
 import io
 import xml.etree.ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import]
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-from citric.objects._question import (
-    _ANSWER_FIELDS,
-    _ANSWER_L10N_FIELDS,
-    _ATTR_FIELDS,
-    _L10N_FIELDS,
-    _QUESTION_FIELDS,
-    DEFAULT_DB_VERSION,
-    Question,
-    _add_base_question_fields,
-    _add_fields,
-    _add_l10n_row,
-    _add_val,
-)
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
+from citric.objects._group import QuestionGroup, _build_group_sections
+from citric.objects._question import DEFAULT_DB_VERSION, _add_fields, _add_val
 
 _SURVEY_FIELDS = [
     "sid",
@@ -118,26 +103,6 @@ _SURVEY_L10N_FIELDS = [
     "attachments",
 ]
 
-_GROUP_FIELDS = [
-    "gid",
-    "sid",
-    "group_order",
-    "randomization_group",
-    "grelevance",
-]
-
-_GROUP_L10N_FIELDS = [
-    "id",
-    "gid",
-    "group_name",
-    "description",
-    "language",
-    "sid",
-    "group_order",
-    "randomization_group",
-    "grelevance",
-]
-
 
 @dataclass(slots=True)
 class SurveyL10n:
@@ -150,18 +115,6 @@ class SurveyL10n:
     description: str = ""
     welcometext: str = ""
     endtext: str = ""
-
-
-@dataclass(slots=True)
-class QuestionGroup:
-    """A LimeSurvey question group.
-
-    .. versionadded:: NEXT_VERSION
-    """
-
-    title: str
-    description: str = ""
-    questions: list[Question] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -200,12 +153,7 @@ class Survey:
 
         self._build_surveys(doc)
         self._build_surveys_languagesettings(doc)
-        self._build_groups(doc)
-        self._build_questions(doc)
-        self._build_subquestions(doc)
-        self._build_question_l10ns(doc)
-        self._build_question_attributes(doc)
-        self._build_answers(doc)
+        _build_group_sections(doc, self.groups, self._languages())
 
         ET.indent(doc)
         buffer = io.BytesIO()
@@ -217,19 +165,8 @@ class Survey:
         """Return all languages used by the survey, base language first."""
         languages = {self.language: None, **dict.fromkeys(self.l10ns)}
         for group in self.groups:
-            for question in group.questions:
-                languages.update(dict.fromkeys(question.l10ns))
-                for subquestion in question.subquestions:
-                    languages.update(dict.fromkeys(subquestion.l10ns))
-                for option in question.answer_options:
-                    languages.update(dict.fromkeys(option.l10ns))
+            languages.update(dict.fromkeys(group._languages()))  # ruff: ignore[private-member-access]
         return list(languages)
-
-    def _numbered_questions(self) -> Iterator[tuple[int, Question]]:
-        """Return all questions with their IDs, followed by all subquestions."""
-        questions = [q for group in self.groups for q in group.questions]
-        subquestions = [sq for q in questions for sq in q.subquestions]
-        return enumerate([*questions, *subquestions], start=1)
 
     def _build_surveys(self, doc: ET.Element) -> None:
         elem = ET.SubElement(doc, "surveys")
@@ -266,137 +203,3 @@ class Survey:
         _add_val(row, "surveyls_description", l10n.description)
         _add_val(row, "surveyls_welcometext", l10n.welcometext)
         _add_val(row, "surveyls_endtext", l10n.endtext)
-
-    def _build_groups(self, doc: ET.Element) -> None:
-        elem = ET.SubElement(doc, "groups")
-        _add_fields(elem, _GROUP_FIELDS)
-        rows_elem = ET.SubElement(elem, "rows")
-        for i, _ in enumerate(self.groups, start=1):
-            row = ET.SubElement(rows_elem, "row")
-            _add_val(row, "gid", str(i))
-            _add_val(row, "sid", "1")
-            _add_val(row, "group_order", str(i))
-            _add_val(row, "randomization_group", "")
-            _add_val(row, "grelevance", "1")
-
-        l10ns_elem = ET.SubElement(doc, "group_l10ns")
-        _add_fields(l10ns_elem, _GROUP_L10N_FIELDS)
-        l10n_rows = ET.SubElement(l10ns_elem, "rows")
-        l10n_id = 1
-        for i, group in enumerate(self.groups, start=1):
-            for lang in self._languages():
-                row = ET.SubElement(l10n_rows, "row")
-                _add_val(row, "id", str(l10n_id))
-                _add_val(row, "gid", str(i))
-                _add_val(row, "group_name", group.title)
-                _add_val(row, "description", group.description)
-                _add_val(row, "language", lang)
-                _add_val(row, "sid", "1")
-                _add_val(row, "group_order", str(i))
-                _add_val(row, "randomization_group", "")
-                _add_val(row, "grelevance", "1")
-                l10n_id += 1
-
-    def _build_questions(self, doc: ET.Element) -> None:
-        questions_elem = ET.SubElement(doc, "questions")
-        _add_fields(questions_elem, _QUESTION_FIELDS)
-        rows_elem = ET.SubElement(questions_elem, "rows")
-
-        qid = 1
-        for gid, group in enumerate(self.groups, start=1):
-            for order, question in enumerate(group.questions, start=1):
-                row = ET.SubElement(rows_elem, "row")
-                _add_base_question_fields(
-                    row,
-                    qid,
-                    0,
-                    str(gid),
-                    question,
-                    order,
-                    sid="1",
-                )
-                qid += 1
-
-    def _build_subquestions(self, doc: ET.Element) -> None:
-        subquestions_elem = ET.SubElement(doc, "subquestions")
-        _add_fields(subquestions_elem, _QUESTION_FIELDS)
-        rows_elem = ET.SubElement(subquestions_elem, "rows")
-
-        total_questions = sum(len(g.questions) for g in self.groups)
-        qid = 1
-        sqid = total_questions + 1
-        for gid, group in enumerate(self.groups, start=1):
-            for question in group.questions:
-                for i, sq in enumerate(question.subquestions):
-                    row = ET.SubElement(rows_elem, "row")
-                    _add_base_question_fields(row, sqid, qid, str(gid), sq, i, sid="1")
-                    sqid += 1
-                qid += 1
-
-    def _build_question_l10ns(self, doc: ET.Element) -> None:
-        l10ns_elem = ET.SubElement(doc, "question_l10ns")
-        _add_fields(l10ns_elem, _L10N_FIELDS)
-        rows_elem = ET.SubElement(l10ns_elem, "rows")
-
-        # LimeSurvey only reads the texts of subquestions from this section
-        l10ns = (
-            (qid, lang, l10n)
-            for qid, question in self._numbered_questions()
-            for lang, l10n in question.l10ns.items()
-        )
-        for row_id, (qid, lang, l10n) in enumerate(l10ns, start=1):
-            _add_l10n_row(rows_elem, row_id=row_id, qid=qid, lang=lang, l10n=l10n)
-
-    def _build_question_attributes(self, doc: ET.Element) -> None:
-        attrs_elem = ET.SubElement(doc, "question_attributes")
-        _add_fields(attrs_elem, _ATTR_FIELDS)
-        rows_elem = ET.SubElement(attrs_elem, "rows")
-        for qid, question in self._numbered_questions():
-            for attr_name, attr_value in question.attributes.items():
-                row = ET.SubElement(rows_elem, "row")
-                _add_val(row, "qid", str(qid))
-                _add_val(row, "attribute", attr_name)
-                _add_val(row, "value", attr_value or None)
-                _add_val(row, "language", None)
-
-    def _build_answers(self, doc: ET.Element) -> None:
-        answers_elem = ET.SubElement(doc, "answers")
-        _add_fields(answers_elem, _ANSWER_FIELDS)
-        answers_rows = ET.SubElement(answers_elem, "rows")
-
-        answer_l10ns_elem = ET.SubElement(doc, "answer_l10ns")
-        _add_fields(answer_l10ns_elem, _ANSWER_L10N_FIELDS)
-        answer_l10ns_rows = ET.SubElement(answer_l10ns_elem, "rows")
-
-        questions = (q for g in self.groups for q in g.questions)
-        options = (
-            (qid, option)
-            for qid, question in enumerate(questions, start=1)
-            for option in question.answer_options
-        )
-        l10n_id = 1
-        for aid, (qid, option) in enumerate(options, start=1):
-            row = ET.SubElement(answers_rows, "row")
-            _add_val(row, "aid", str(aid))
-            _add_val(row, "qid", str(qid))
-            _add_val(row, "code", option.code)
-            _add_val(row, "sortorder", str(option.sort_order))
-            _add_val(row, "assessment_value", str(option.assessment_value))
-            _add_val(row, "scale_id", str(option.scale_id))
-            for lang, text in option.l10ns.items():
-                _add_answer_l10n_row(answer_l10ns_rows, l10n_id, aid, lang, text)
-                l10n_id += 1
-
-
-def _add_answer_l10n_row(
-    rows_elem: ET.Element,
-    row_id: int,
-    aid: int,
-    lang: str,
-    text: str,
-) -> None:
-    row = ET.SubElement(rows_elem, "row")
-    _add_val(row, "id", str(row_id))
-    _add_val(row, "aid", str(aid))
-    _add_val(row, "answer", text or None)
-    _add_val(row, "language", lang)

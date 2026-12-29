@@ -1,0 +1,5 @@
+kind: Added
+body: Add `QuestionGroup.to_lsg()` to export question groups for use with `Client.import_group()`, and `GroupL10n` to translate them
+time: 2026-12-30T01:00:00.000000Z
+custom:
+    Issue: "1678"

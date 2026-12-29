@@ -513,6 +513,82 @@ def test_group(client: citric.Client, server_version: semver.Version):
 
 
 @pytest.mark.integration_test
+def test_import_group_from_object(
+    client: citric.Client,
+    survey_id: int,
+    subtests: pytest.Subtests,
+):
+    """Test importing a group composed with `citric.objects.QuestionGroup`."""
+    client.add_language(survey_id, "es")
+    group = citric.objects.QuestionGroup(
+        title="Composed group",
+        description="About",
+        l10ns={"es": citric.objects.GroupL10n(title="Grupo", description="Acerca")},
+        relevance="1 == 1",
+        randomization_group="random",
+        questions=[
+            citric.objects.Question(
+                title="NEW1",
+                type=enums.QuestionType.ARRAY,
+                l10ns={
+                    "en": citric.objects.QuestionL10n(question="Rate"),
+                    "es": citric.objects.QuestionL10n(question="Evalúa"),
+                },
+                subquestions=[
+                    citric.objects.Question(
+                        title="SQ1",
+                        type=enums.QuestionType.LONG_FREE_TEXT,
+                        l10ns={
+                            "en": citric.objects.QuestionL10n(question="Price"),
+                            "es": citric.objects.QuestionL10n(question="Precio"),
+                        },
+                    ),
+                ],
+                answer_options=[
+                    citric.objects.AnswerOption(
+                        code="A1",
+                        l10ns={"en": "Good", "es": "Bien"},
+                    ),
+                ],
+            ),
+        ],
+    )
+
+    group_id = client.import_group(group.to_lsg(), survey_id)
+
+    with subtests.test(msg="group settings"):
+        props = client.get_group_properties(group_id)
+        assert props["group_name"] == "Composed group"
+        assert props["description"] == "About"
+        assert props["grelevance"] == "1 == 1"
+        assert props["randomization_group"] == "random"
+
+    with subtests.test(msg="group translations"):
+        props = client.get_group_properties(group_id, language="es")
+        assert props["group_name"] == "Grupo"
+        assert props["description"] == "Acerca"
+
+    with subtests.test(msg="questions and subquestions"):
+        texts = {
+            q["title"]: q["question"]
+            for q in client.list_questions(survey_id, group_id, language="es")
+        }
+        assert texts == {"NEW1": "Evalúa", "SQ1": "Precio"}
+
+    with subtests.test(msg="answer options"):
+        question = next(
+            q
+            for q in client.list_questions(survey_id, group_id)
+            if q["title"] == "NEW1"
+        )
+        question_props = client.get_question_properties(
+            question["qid"],
+            settings=["answeroptions"],
+        )
+        assert set(question_props["answeroptions"]) == {"A1"}
+
+
+@pytest.mark.integration_test
 def test_import_group_with_name(client: citric.Client, survey_id: int):
     """Test importing a group with a custom name."""
     with Path("./examples/group.lsg").open("rb") as f:

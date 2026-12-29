@@ -88,6 +88,18 @@ import them with {meth}`client.import_question() <citric.Client.import_question>
 :end-before: end example
 ```
 
+## Create and import question groups using Python objects
+
+Use {class}`citric.objects.QuestionGroup` to compose a question group with its
+questions and translations, and import it with
+{meth}`client.import_group() <citric.Client.import_group>`. The languages of the group
+must include the base language of the survey.
+
+```{literalinclude} ../code_samples/import_group.py
+:start-after: start example
+:end-before: end example
+```
+
 ## Create and import surveys using Python objects
 
 Use {class}`citric.objects.Survey` to compose a whole survey, with its question
