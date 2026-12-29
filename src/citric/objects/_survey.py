@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import xml.etree.ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import]
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from citric.objects._question import (
     _ANSWER_FIELDS,
@@ -21,6 +22,9 @@ from citric.objects._question import (
     _add_l10n_row,
     _add_val,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _SURVEY_FIELDS = [
     "sid",
@@ -221,6 +225,12 @@ class Survey:
                     languages.update(dict.fromkeys(option.l10ns))
         return list(languages)
 
+    def _numbered_questions(self) -> Iterator[tuple[int, Question]]:
+        """Return all questions with their IDs, followed by all subquestions."""
+        questions = [q for group in self.groups for q in group.questions]
+        subquestions = [sq for q in questions for sq in q.subquestions]
+        return enumerate([*questions, *subquestions], start=1)
+
     def _build_surveys(self, doc: ET.Element) -> None:
         elem = ET.SubElement(doc, "surveys")
         _add_fields(elem, _SURVEY_FIELDS)
@@ -328,13 +338,10 @@ class Survey:
         _add_fields(l10ns_elem, _L10N_FIELDS)
         rows_elem = ET.SubElement(l10ns_elem, "rows")
 
-        # LimeSurvey only reads the texts of subquestions from this section, and their
-        # IDs follow the ones of the questions
-        questions = [q for group in self.groups for q in group.questions]
-        subquestions = [sq for q in questions for sq in q.subquestions]
+        # LimeSurvey only reads the texts of subquestions from this section
         l10ns = (
             (qid, lang, l10n)
-            for qid, question in enumerate([*questions, *subquestions], start=1)
+            for qid, question in self._numbered_questions()
             for lang, l10n in question.l10ns.items()
         )
         for row_id, (qid, lang, l10n) in enumerate(l10ns, start=1):
@@ -344,16 +351,13 @@ class Survey:
         attrs_elem = ET.SubElement(doc, "question_attributes")
         _add_fields(attrs_elem, _ATTR_FIELDS)
         rows_elem = ET.SubElement(attrs_elem, "rows")
-        qid = 1
-        for group in self.groups:
-            for question in group.questions:
-                for attr_name, attr_value in question.attributes.items():
-                    row = ET.SubElement(rows_elem, "row")
-                    _add_val(row, "qid", str(qid))
-                    _add_val(row, "attribute", attr_name)
-                    _add_val(row, "value", attr_value or None)
-                    _add_val(row, "language", None)
-                qid += 1
+        for qid, question in self._numbered_questions():
+            for attr_name, attr_value in question.attributes.items():
+                row = ET.SubElement(rows_elem, "row")
+                _add_val(row, "qid", str(qid))
+                _add_val(row, "attribute", attr_name)
+                _add_val(row, "value", attr_value or None)
+                _add_val(row, "language", None)
 
     def _build_answers(self, doc: ET.Element) -> None:
         answers_elem = ET.SubElement(doc, "answers")

@@ -352,6 +352,7 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
                                     "en": citric.objects.QuestionL10n(question="Red"),
                                     "es": citric.objects.QuestionL10n(question="Rojo"),
                                 },
+                                attributes={"cssclass": "red"},
                             ),
                             citric.objects.Question(
                                 title="SQ2",
@@ -408,6 +409,15 @@ def test_import_survey_from_object(client: citric.Client, subtests: pytest.Subte
             attributes = question_props["attributes"]
             assert isinstance(attributes, dict)
             assert attributes["answer_order"] == "random"
+
+        with subtests.test(msg="subquestion attributes"):
+            sq1 = next(q for q in questions if q["title"] == "SQ1")
+            attributes = client.get_question_properties(
+                sq1["qid"],
+                settings=["attributes"],
+            )["attributes"]
+            assert isinstance(attributes, dict)
+            assert attributes["cssclass"] == "red"
     finally:
         client.delete_survey(survey_id)
 

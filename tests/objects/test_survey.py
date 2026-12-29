@@ -156,6 +156,14 @@ def test_survey_question_attributes():
         type=QuestionType.LONG_FREE_TEXT,
         l10ns={"en": QuestionL10n(question="Q2?")},
         attributes={"hidden": "1", "css_class": ""},
+        subquestions=[
+            Question(
+                title="SQ1",
+                type=QuestionType.LONG_FREE_TEXT,
+                l10ns={"en": QuestionL10n(question="Row")},
+                attributes={"cssclass": "row"},
+            ),
+        ],
     )
     s = Survey(
         language="en",
@@ -170,6 +178,7 @@ def test_survey_question_attributes():
     assert [(r.findtext("qid"), r.findtext("attribute")) for r in rows] == [
         ("2", "hidden"),
         ("2", "css_class"),
+        ("3", "cssclass"),
     ]
     assert rows[0].findtext("value") == "1"
     assert not rows[1].findtext("value")
