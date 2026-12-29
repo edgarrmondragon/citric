@@ -15,7 +15,7 @@
 | `GET /rest/v1/survey-questions-fieldname/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_fieldnames) |
 | `GET /rest/v1/survey-archives/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_archives) |
 | `GET /rest/v1/survey-logic/{survey_id}` | [Yes](citric.rest.RESTSurveys.get_logic) |
-| `POST /rest/v1/expression-script-validation/{survey_id}` | No |
+| `POST /rest/v1/expression-script-validation/{survey_id}` | [Yes](citric.rest.RESTSurveys.validate_expression) |
 | `GET /rest/v1/questionThemeAttribute` | No |
 | `POST /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.list_) |
 | `PATCH /rest/v1/survey-responses/{survey_id}` | [Yes](citric.rest.RESTResponses.patch) |

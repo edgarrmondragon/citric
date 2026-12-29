@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 
     from citric.transport.protocol import HTTPResponse, HTTPTransport
     from citric.types.rest import (
+        RESTExpressionValidation,
         RESTLanguage,
         RESTQuestionField,
         RESTResponseFilter,
@@ -976,6 +977,46 @@ class RESTSurveys:
             params={k: v for k, v in params.items() if v is not None},
         )
         return response.json()["surveyLogic"]
+
+    def validate_expression(
+        self,
+        survey_id: int,
+        question_id: int,
+        expression: str,
+        *,
+        date_limit: bool = False,
+    ) -> RESTExpressionValidation:
+        """Check an ExpressionScript expression, without saving it.
+
+        To check the expressions already saved in the survey, use
+        :meth:`~citric.rest.RESTSurveys.get_logic`.
+
+        Args:
+            survey_id: Survey ID.
+            question_id: ID of the question that uses the expression.
+            expression: The expression, with or without the outer curly braces.
+            date_limit: Whether the expression is the minimum or maximum date of a
+                question. If so, a year or a ``YYYY-MM-DD`` date is also valid, and
+                outer curly braces are not.
+
+        Returns:
+            Whether the expression is valid, and the errors and warnings found.
+
+        .. minlimesurvey:: 7.4.0
+
+        .. minlimesurveyparam:: 7.14.0 date_limit
+
+        .. versionadded:: NEXT_VERSION
+        """
+        data: dict[str, Any] = {"questionId": question_id, "expression": expression}
+        if date_limit:
+            data["dateLimit"] = True
+        response = self._client.make_request(
+            "POST",
+            f"/rest/v1/expression-script-validation/{survey_id}",
+            json=data,
+        )
+        return response.json()
 
     def upload_image(
         self,

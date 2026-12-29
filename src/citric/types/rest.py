@@ -18,6 +18,8 @@ __all__ = [
     "RESTAnswerL10n",
     "RESTDateFormat",
     "RESTEffectivePermissions",
+    "RESTExpressionDiagnostic",
+    "RESTExpressionValidation",
     "RESTLanguage",
     "RESTParticipantFilter",
     "RESTPermission",
@@ -1534,3 +1536,34 @@ class RESTSurveyLogic(TypedDict):
 
     errors: int
     """Number of errors found."""
+
+
+RESTExpressionDiagnostic = TypedDict(
+    "RESTExpressionDiagnostic",
+    {
+        "from": int,
+        "to": int,
+        "severity": Literal["error", "warning"],
+        "message": str,
+    },
+)
+"""A problem found in an ExpressionScript expression.
+
+``from`` and ``to`` are the start and end of the affected text, in UTF-16 code units.
+They match the indices of a Python string, unless it has characters like emoji.
+
+.. version-added:: NEXT_VERSION
+"""
+
+
+class RESTExpressionValidation(TypedDict):
+    """The validation of an ExpressionScript expression, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    valid: bool
+    """Whether the expression has no errors. It can still have warnings."""
+
+    diagnostics: list[RESTExpressionDiagnostic]
+    """The errors and warnings found."""
