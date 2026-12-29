@@ -10,8 +10,8 @@ __lazy_modules__ = {
 
 from citric import objects
 from citric.client import Client, ServerVersion
-from citric.rest import RESTClient
+from citric.rest import RESTClient, RESTResponses
 
 __version__: str = "3.1.0"
 
-__all__ = ["Client", "RESTClient", "ServerVersion", "objects"]
+__all__ = ["Client", "RESTClient", "RESTResponses", "ServerVersion", "objects"]

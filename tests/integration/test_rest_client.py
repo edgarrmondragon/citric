@@ -23,6 +23,7 @@ from citric.types import (
     RESTSurveyGroupList,
     RESTSurveyImportResult,
     RESTSurveyResponsesPage,
+    RESTSurveyResponsesPatchResult,
     RESTVersionInfo,
 )
 
@@ -147,6 +148,58 @@ def test_get_survey_responses(
     # No file upload question in the survey, so asking for files is a bad request
     with pytest.raises(LimeSurveyApiError):
         rest_client.get_survey_responses(survey_id, fields=["id"], unnest_files=True)
+
+
+@pytest.mark.integration_test
+def test_patch_survey_responses(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+):
+    """Test updating and deleting survey responses."""
+    if server_version < semver.Version(6, 16, 0):
+        pytest.skip("Patching REST survey responses requires LimeSurvey 6.16.0")
+
+    client.activate_survey(survey_id)
+    kept = client.add_response(survey_id, {"submitdate": "2026-01-01 00:00:00"})
+    deleted = client.add_response(survey_id, {"submitdate": "2026-01-01 00:00:00"})
+
+    result = check_type(
+        rest_client.responses.patch(
+            survey_id,
+            [
+                {
+                    "entity": "response",
+                    "op": "update",
+                    "id": kept,
+                    "props": {"submitdate": "2026-02-03 04:05:06"},
+                },
+                {"entity": "response", "op": "delete", "id": deleted},
+            ],
+        ),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result == {"operationsApplied": 2}
+
+    responses = client.export_responses_dict(survey_id)
+    assert [response["id"] for response in responses] == [kept]
+    assert responses[0]["submitdate"] == "2026-02-03 04:05:06"
+
+    # Failed operations don't fail the request
+    result = check_type(
+        rest_client.responses.patch(
+            survey_id,
+            [
+                {"entity": "response", "op": "delete", "id": deleted},
+                {"entity": "response", "op": "delete", "id": ""},
+            ],
+        ),
+        RESTSurveyResponsesPatchResult,
+    )
+    assert result["exceptionErrors"][0]["error"] == "Response not found"
+    assert result["exceptionErrors"][0]["id"] == str(deleted)
+    assert result["validationErrors"][0]["systemErrors"] == ["No entity id provided"]
 
 
 @pytest.mark.integration_test
