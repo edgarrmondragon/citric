@@ -595,6 +595,32 @@ def test_surveys_get_logic(
     assert result == {"html": "<p>", "errors": 0}
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "extra"),
+    [({}, {}), ({"date_limit": True}, {"dateLimit": True})],
+)
+def test_surveys_validate_expression(
+    rest_client: RESTClient,
+    httpserver: HTTPServer,
+    kwargs: dict[str, Any],
+    extra: dict[str, Any],
+):
+    """Test invalid expressions are returned instead of raised."""
+    result = {
+        "valid": False,
+        "diagnostics": [
+            {"from": 0, "to": 2, "severity": "error", "message": "Undefined variable"},
+        ],
+    }
+    httpserver.expect_request(
+        "/rest/v1/expression-script-validation/12345",
+        method="POST",
+        json={"questionId": 1, "expression": "Q9", **extra},
+    ).respond_with_json(result)
+
+    assert rest_client.surveys.validate_expression(12345, 1, "Q9", **kwargs) == result
+
+
 def test_surveys_get_template(rest_client: RESTClient, httpserver: HTTPServer):
     """Test getting the template of a survey, in its base language or another one."""
     path = "/rest/v1/survey-template/12345"

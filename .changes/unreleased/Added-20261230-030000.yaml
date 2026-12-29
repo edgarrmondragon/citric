@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.surveys.validate_expression` to check an ExpressionScript expression without saving it
+time: 2026-12-30T03:00:00.000000Z
+custom:
+    Issue: "1905"

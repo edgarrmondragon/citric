@@ -22,6 +22,7 @@ from typeguard import check_type
 from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.rest import RESTClient
 from citric.types.rest import (
+    RESTExpressionValidation,
     RESTLanguage,
     RESTQuestionField,
     RESTResponseFilter,
@@ -299,6 +300,58 @@ def test_get_logic(
         assessments=False,
     )
     assert result["errors"] > 0
+
+
+@pytest.mark.integration_test
+def test_validate_expression(
+    client: Client,
+    rest_client: RESTClient,
+    survey_id: int,
+    server_version: semver.Version,
+    subtests: pytest.Subtests,
+):
+    """Test checking expressions."""
+    if server_version < semver.Version(7, 4, 0):
+        pytest.skip("Expression validation requires LimeSurvey 7.4.0")
+
+    question_id = client.list_questions(survey_id)[0]["qid"]
+
+    def _validate(expression: str, *, date_limit: bool = False) -> bool:
+        result = check_type(
+            rest_client.surveys.validate_expression(
+                survey_id,
+                question_id,
+                expression,
+                date_limit=date_limit,
+            ),
+            RESTExpressionValidation,
+        )
+        errors = [d for d in result["diagnostics"] if d["severity"] == "error"]
+        assert result["valid"] is not bool(errors)
+        return result["valid"]
+
+    with subtests.test(msg="valid"):
+        assert _validate("1 == 1")
+        assert _validate("{1 == 1}")
+
+    with subtests.test(msg="invalid"):
+        assert not _validate("missing_variable == 1")
+
+    with subtests.test(msg="error position"):
+        expression = "1 == missing_variable"
+        result = rest_client.surveys.validate_expression(
+            survey_id,
+            question_id,
+            expression,
+        )
+        diagnostic = result["diagnostics"][0]
+        text = expression[diagnostic["from"] : diagnostic["to"]]
+        assert text == "missing_variable"
+
+    if server_version >= semver.Version(7, 14, 0):  # pragma: no branch
+        with subtests.test(msg="date limit"):
+            assert _validate("2026-12-31", date_limit=True)
+            assert not _validate("{1 == 1}", date_limit=True)
 
 
 @pytest.mark.integration_test
