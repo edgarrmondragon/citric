@@ -1,0 +1,5 @@
+kind: Added
+body: Add `RESTClient.users`, with the `list_`, `get`, `get_permissions`, `get_setting` and `set_setting` methods, to get users, and the permissions and settings of the authenticated user
+time: 2026-12-29T21:00:00.000000Z
+custom:
+    Issue: "1909"

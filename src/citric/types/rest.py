@@ -15,7 +15,11 @@ else:
 __all__ = [
     "RESTAnswer",
     "RESTAnswerL10n",
+    "RESTDateFormat",
+    "RESTEffectivePermissions",
     "RESTLanguage",
+    "RESTPermission",
+    "RESTPermissions",
     "RESTQuestion",
     "RESTQuestionGroup",
     "RESTQuestionGroupL10n",
@@ -23,6 +27,7 @@ __all__ = [
     "RESTResponseData",
     "RESTShowGroupInfo",
     "RESTShowQNumCode",
+    "RESTSiteSettings",
     "RESTStatisticsDataPoint",
     "RESTStatisticsGlance",
     "RESTStatisticsItem",
@@ -47,6 +52,9 @@ __all__ = [
     "RESTSurveyResponsesPatchResult",
     "RESTSurveyResponsesPatchValidationError",
     "RESTTranslations",
+    "RESTUser",
+    "RESTUserDetail",
+    "RESTUserPermissions",
     "RESTVersionInfo",
 ]
 
@@ -936,4 +944,311 @@ class RESTTranslations(TypedDict):
     """The languages supported by LimeSurvey, keyed by language code.
 
     See :meth:`citric.rest.RESTI18n.get_languages`.
+    """
+
+
+class RESTDateFormat(TypedDict):
+    """A date format, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    phpdate: str
+    """Format for PHP, like ``Y-m-d``."""
+
+    jsdate: str
+    """Format for JavaScript, like ``YYYY-MM-DD``."""
+
+    dateformat: str
+    """Format to show to users, like ``yyyy-mm-dd``."""
+
+
+class RESTSiteSettings(TypedDict):
+    """Settings of the LimeSurvey site, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    siteName: str
+    """Name of the site."""
+
+    timezone: str
+    """Time zone of the server."""
+
+    languages: NotRequired[dict[str, RESTLanguage]]
+    """The languages available in the site, keyed by language code.
+
+    .. minlimesurveyattribute:: 6.9.0
+    """
+
+    dateFormats: NotRequired[dict[str, RESTDateFormat]]
+    """The date formats, keyed by ID.
+
+    .. minlimesurveyattribute:: 6.9.0
+    """
+
+    maximumFileUploadSize: NotRequired[int]
+    """Maximum size of uploaded files, in bytes.
+
+    .. minlimesurveyattribute:: 7.6.0
+    """
+
+
+class RESTUser(TypedDict):
+    """A user, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    uid: int
+    """User ID."""
+
+    name: str
+    """Username."""
+
+    fullName: str
+    """Full name."""
+
+    parentId: int
+    """ID of the user that created this one, or ``0``."""
+
+    lang: str | None
+    """Language code."""
+
+    email: str | None
+    """Email address."""
+
+    htmlEditorMode: Literal["default", "inline", "popup", "none"] | None
+    """HTML editor mode."""
+
+    templateEditorMode: Literal["default", "full", "none"]
+    """Template editor mode."""
+
+    questionSelectorMode: Literal["default", "full", "none"]
+    """Question type selector mode."""
+
+    dateFormat: int
+    """ID of the date format."""
+
+    lastLogin: str | None
+    """Date and time of the last login."""
+
+    created: str | None
+    """Date and time the user was created."""
+
+    modified: str | None
+    """Date and time the user was last modified."""
+
+    userStatus: int
+    """Whether the user is active (``1``) or not (``0``)."""
+
+
+class RESTUserDetail(RESTUser):
+    """The details of a user, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    timezone: NotRequired[str]
+    """Time zone used to display dates.
+
+    .. minlimesurveyattribute:: 7.0.0
+    """
+
+    isSuperAdmin: NotRequired[bool]
+    """Whether the user is a super administrator.
+
+    .. minlimesurveyattribute:: 7.7.0
+    """
+
+
+RESTPermission = TypedDict(
+    "RESTPermission",
+    {
+        "create": bool,
+        "read": bool,
+        "update": bool,
+        "delete": bool,
+        "import": bool,
+        "export": bool,
+    },
+)
+"""Whether each action is allowed by a permission, as returned by the REST API.
+
+.. version-added:: NEXT_VERSION
+"""
+
+
+class RESTEffectivePermissions(TypedDict):
+    """What a user can do in a survey, as returned by the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    surveyRead: bool
+    """Whether the user can view the survey."""
+
+    surveyUpdate: bool
+    """Whether the user can update the survey's content, settings or texts."""
+
+    surveyContentUpdate: NotRequired[bool]
+    """Whether the user can update the survey's content.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyContentCreate: NotRequired[bool]
+    """Whether the user can add content to the survey.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyContentDelete: NotRequired[bool]
+    """Whether the user can delete content from the survey.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveySettingsUpdate: NotRequired[bool]
+    """Whether the user can update the survey's settings.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyLocaleUpdate: NotRequired[bool]
+    """Whether the user can update the survey's texts.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    themeOptionsUpdate: NotRequired[bool]
+    """Whether the user can update the theme options.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    tokensCreate: NotRequired[bool]
+    """Whether the user can add participants.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    tokensDelete: NotRequired[bool]
+    """Whether the user can delete participants.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    participantsAccess: NotRequired[bool]
+    """Whether the user can open the list of participants.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    responsesRead: bool
+    """Whether the user can view responses or statistics, or update responses."""
+
+    responsesUpdate: bool
+    """Whether the user can update responses."""
+
+    responsesList: NotRequired[bool]
+    """Whether the user can list responses.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    responsesExport: NotRequired[bool]
+    """Whether the user can export responses.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    responsesDelete: NotRequired[bool]
+    """Whether the user can delete responses.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    statisticsRead: NotRequired[bool]
+    """Whether the user can view statistics.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    responsesCreate: NotRequired[bool]
+    """Whether the user can add responses.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyActivation: NotRequired[bool]
+    """Whether the user can activate and deactivate the survey.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyContentImport: NotRequired[bool]
+    """Whether the user can import content into the survey.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyExport: NotRequired[bool]
+    """Whether the user can export the survey.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyArchiveExport: NotRequired[bool]
+    """Whether the user can export the survey archive.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyCreate: NotRequired[bool]
+    """Whether the user can create surveys.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+    surveyPermissions: NotRequired[dict[str, RESTPermission]]
+    """The permissions on the survey, keyed by name.
+
+    .. minlimesurveyattribute:: 7.16.0
+    """
+
+
+RESTPermissions = TypedDict(
+    "RESTPermissions",
+    {
+        "global": dict[str, RESTPermission],
+        "survey": dict[str, dict[str, RESTPermission]],
+        "effective": NotRequired[RESTEffectivePermissions],
+    },
+)
+"""The permissions of a user, as returned by the REST API.
+
+``global`` has the global permissions, keyed by name. ``survey`` has the permissions
+granted on each survey, keyed by survey ID and name. ``effective`` is only returned
+for a survey ID, by LimeSurvey 7.5.0 and later.
+
+.. version-added:: NEXT_VERSION
+"""
+
+
+class RESTUserPermissions(TypedDict):
+    """The result of getting the permissions of a user with the REST API.
+
+    .. version-added:: NEXT_VERSION
+    """
+
+    permissions: RESTPermissions
+    """The permissions."""
+
+    permissionsHash: NotRequired[str]
+    """Hash that changes with the user's permissions on the survey.
+
+    Only returned for the ID of an existing survey.
+
+    .. minlimesurveyattribute:: 7.16.0
     """

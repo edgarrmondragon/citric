@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from citric.transport.protocol import HTTPResponse, HTTPTransport
     from citric.types.rest import (
         RESTLanguage,
+        RESTSiteSettings,
         RESTStatisticsGlance,
         RESTStatisticsOverviewResponse,
         RESTStatisticsPage,
@@ -53,6 +54,9 @@ if TYPE_CHECKING:
         RESTSurveyResponsesPage,
         RESTSurveyResponsesPatchResult,
         RESTTranslations,
+        RESTUser,
+        RESTUserDetail,
+        RESTUserPermissions,
         RESTVersionInfo,
     )
 
@@ -61,6 +65,7 @@ __all__ = [
     "RESTI18n",
     "RESTResponses",
     "RESTSurveys",
+    "RESTUsers",
 ]
 
 
@@ -718,6 +723,118 @@ class RESTI18n:
         return message
 
 
+class RESTUsers:
+    """Operations on users.
+
+    Use it through :attr:`citric.RESTClient.users` instead of creating it directly.
+
+    Args:
+        client: The REST client used to make the requests.
+
+    .. minlimesurvey:: 6.6.0
+
+    .. versionadded:: NEXT_VERSION
+    """
+
+    def __init__(self, client: RESTClient) -> None:
+        self._client = client
+
+    def list_(self) -> list[RESTUser]:
+        """Get all users.
+
+        Returns:
+            List of users.
+
+        .. minlimesurvey:: 6.6.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request("GET", "/rest/v1/user")
+        return response.json()["users"]
+
+    def get(self, user_id: int) -> RESTUserDetail:
+        """Get the details of a user.
+
+        Args:
+            user_id: User ID.
+
+        Returns:
+            User details.
+
+        .. minlimesurvey:: 6.10.4
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request("GET", f"/rest/v1/user-detail/{user_id}")
+        result = response.json()
+        # Some 6.x versions, like 6.10.4 and 6.15.2, wrap the result
+        return result.get("user", result)
+
+    def get_permissions(self, survey_id: int | None = None) -> RESTUserPermissions:
+        """Get the permissions of the authenticated user.
+
+        Args:
+            survey_id: Also get what the user can do in this survey.
+
+        Returns:
+            The global permissions, the ones granted on each survey and, with a survey
+            ID, the effective ones on that survey.
+
+        .. minlimesurvey:: 6.17.0
+
+        .. minlimesurveyparam:: 7.5.0 survey_id
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            "/rest/v1/user-permissions",
+            params=None if survey_id is None else {"surveyId": survey_id},
+        )
+        result = response.json()
+        # PHP encodes empty mappings as lists
+        permissions = result["permissions"]
+        for key in ("global", "survey"):
+            permissions[key] = permissions[key] or {}
+        return result
+
+    def get_setting(self, name: str) -> str:
+        """Get a setting of the authenticated user.
+
+        Args:
+            name: Setting name.
+
+        Returns:
+            Setting value. An error is raised if the setting doesn't exist.
+
+        .. minlimesurvey:: 6.16.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self._client.make_request(
+            "GET",
+            f"/rest/v1/user-setting/{quote(name, safe='')}",
+        )
+        return response.json()
+
+    def set_setting(self, name: str, value: str) -> None:
+        """Set a setting of the authenticated user, creating it if it doesn't exist.
+
+        Args:
+            name: Setting name.
+            value: Setting value.
+
+        .. minlimesurvey:: 6.16.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        self._client.make_request(
+            "POST",
+            "/rest/v1/user-setting",
+            form={"settingName": name, "settingValue": value},
+        )
+
+
 class RESTClient:  # ruff: ignore[too-many-public-methods]
     """LimeSurvey REST API client.
 
@@ -800,6 +917,16 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
         .. versionadded:: NEXT_VERSION
         """
         return RESTSurveys(self)
+
+    @cached_property
+    def users(self) -> RESTUsers:
+        """Operations on users.
+
+        .. minlimesurvey:: 6.6.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        return RESTUsers(self)
 
     @cached_property
     def responses(self) -> RESTResponses:
@@ -1362,6 +1489,19 @@ class RESTClient:  # ruff: ignore[too-many-public-methods]
             f"/rest/v1/statistics/{survey_id}",
             params={key: value for key, value in params.items() if value is not None},
         )
+        return response.json()
+
+    def get_site_settings(self) -> RESTSiteSettings:
+        """Get the settings of the LimeSurvey site.
+
+        Returns:
+            The site name, time zone, languages, date formats and upload limit.
+
+        .. minlimesurvey:: 6.6.0
+
+        .. versionadded:: NEXT_VERSION
+        """
+        response = self.make_request("GET", "/rest/v1/site-settings")
         return response.json()
 
     def get_version_info(self) -> RESTVersionInfo:
