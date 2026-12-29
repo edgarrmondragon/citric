@@ -849,7 +849,10 @@ class RESTSurveyImage(TypedDict):
 
     # LimeSurvey 7.12.0 no longer returns these keys
     fileUrl: NotRequired[str]
+    """URL built from the image's path on the server. Use ``previewUrl`` instead."""
+
     previewPath: NotRequired[str]
+    """Same as ``filePath``."""
 
 
 class RESTSurveyImageUploadResult(TypedDict):
@@ -875,3 +878,4 @@ class RESTSurveyImageUploadResult(TypedDict):
 
     # LimeSurvey 7.12.0 no longer returns this key
     allFilesInDir: NotRequired[list[RESTSurveyImage]]
+    """All the images uploaded to the survey, including the new one."""
