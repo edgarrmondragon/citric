@@ -17,7 +17,7 @@ env:
   # renovate: datasource=pypi depName=griffecli
   GRIFFECLI_VERSION: 2.4.1
   # renovate: datasource=pypi depName=nox
-  NOX_VERSION: 2026.10.20
+  NOX_VERSION: 2026.12.24
   # renovate: datasource=pypi depName=uv
   UV_VERSION: 0.13.7
 
