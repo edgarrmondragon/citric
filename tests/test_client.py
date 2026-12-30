@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from citric.client import Client, ServerVersion
-from citric.exceptions import LimeSurveyApiError
+from citric.exceptions import LimeSurveyApiError, LimeSurveyStatusError
 from citric.session import Session
 
 if sys.version_info >= (3, 12):
@@ -103,6 +103,60 @@ def test_invite_participants_unknown_status(client: Client):
     """Test invite_participants client method."""
     with pytest.raises(RuntimeError, match="Could not determine invitation status"):
         client.invite_participants(1)
+
+
+class _MailTransport(_Transport):
+    def __init__(self, result: dict[str, Any]) -> None:
+        self.result = result
+
+    @override
+    def request(
+        self,
+        *args: Any,
+        data: str | bytes | Iterable[bytes] | None = None,
+        **kwargs: Any,
+    ) -> _Response:
+        payload = json.loads(data)  # type: ignore[arg-type] # ty: ignore[invalid-argument-type]
+        is_mail = payload["method"].endswith("_participants")
+        result = self.result if is_mail else SESSION_KEY
+        return _Response(200, {"id": payload["id"], "result": result, "error": None})
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["mail_registered_participants", "remind_participants"],
+)
+@pytest.mark.parametrize(
+    ("status", "error_code"),
+    [
+        ("Error: No candidate tokens", "ERR_NO_DATA"),
+        ("Invalid session key", "ERR_INVALID_SESSION"),
+        ("No permission", "ERR_NO_PERMISSION"),
+    ],
+)
+def test_mail_participants_error_status(method: str, status: str, error_code: str):
+    """All error statuses are raised, even without an ``Error:`` prefix."""
+    transport = _MailTransport({"status": status, "error_code": error_code})
+    with (
+        Client("mock://lime.com", "u", "p", transport=transport) as client,
+        pytest.raises(LimeSurveyStatusError, match=status) as exc_info,
+    ):
+        getattr(client, method)(1)
+
+    assert exc_info.value.error_code == error_code
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["mail_registered_participants", "remind_participants"],
+)
+@pytest.mark.parametrize("status", ["0 left to send", "-1 left to send"])
+def test_mail_participants_outcome(method: str, status: str):
+    """The number of emails left to send is not an error."""
+    outcome = {"status": status, "1": {"status": "OK"}}
+    transport = _MailTransport(outcome)
+    with Client("mock://lime.com", "u", "p", transport=transport) as client:
+        assert getattr(client, method)(1) == outcome
 
 
 @pytest.mark.parametrize(

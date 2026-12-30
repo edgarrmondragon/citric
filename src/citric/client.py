@@ -2204,7 +2204,8 @@ class Client:  # ruff: ignore[too-many-public-methods]
             survey_id,
             override_all_conditions or {},
         )
-        if r["error"] is not None or r["result"].get("status", "").startswith("Error:"):
+        # The status is the number of emails left to send if there was no error
+        if not EMAILS_SENT_STATUS_PATTERN.match(r["result"].get("status", "")):
             _check_result_status(r["result"])
 
         return r["result"]
@@ -2246,7 +2247,8 @@ class Client:  # ruff: ignore[too-many-public-methods]
             token_ids,
             continue_on_error,
         )
-        if r["error"] is not None or r["result"].get("status", "").startswith("Error:"):
+        # The status is the number of emails left to send if there was no error
+        if not EMAILS_SENT_STATUS_PATTERN.match(r["result"].get("status", "")):
             _check_result_status(r["result"])
 
         return r["result"]
