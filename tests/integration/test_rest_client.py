@@ -164,11 +164,18 @@ def test_get_template(
     rest_client: RESTClient,
     survey_id: int,
     server_version: semver.Version,
+    git_reference: str | None,
 ):
     """Test getting the rendered page of a survey."""
     # Older versions request the page from the URL used by the client, and its port
-    # isn't available inside the container
-    if server_version < semver.Version(7, 10, 0):
+    # isn't available inside the container. The fix is in 7.10.0 and in the v6.x branch,
+    # which still reports the version of the last release without it, 6.17.19.
+    has_fix = (
+        server_version >= semver.Version(7, 10, 0)
+        or semver.Version(6, 17, 19) < server_version < semver.Version(7, 0, 0)
+        or git_reference == "refs/heads/v6.x"
+    )
+    if not has_fix:
         with pytest.raises(LimeSurveyApiError, match="could not be retrieved"):
             rest_client.surveys.get_template(survey_id)
         return
