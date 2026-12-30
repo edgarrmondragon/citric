@@ -57,6 +57,7 @@ jobs:
   tests:
     name: "Python ${{ join(matrix.python-version, ', ') }} / ${{ matrix.os }} (${{ matrix.session || 'unit' }})"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     permissions:
       contents: read
     env:
@@ -144,6 +145,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -170,6 +172,7 @@ jobs:
   docker_tags:
     name: Get Docker tags
     runs-on: ubuntu-slim
+    timeout-minutes: 10
     outputs:
       tags: ${{ steps.tags.outputs.tags }}
       includes: ${{ steps.tags.outputs.includes }}
@@ -197,6 +200,7 @@ jobs:
   integration:
     name: "Python ${{ matrix.python-version }} / ${{ matrix.image_tag || matrix.ref }} / ${{ matrix.database }}"
     runs-on: ubuntu-26.04
+    timeout-minutes: 20
     continue-on-error: true
     needs: [docker_tags]
     permissions:
@@ -274,6 +278,7 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-slim
+    timeout-minutes: 10
     needs: [tests, integration]
     permissions:
       contents: read

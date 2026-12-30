@@ -50,6 +50,7 @@ jobs:
   docs:
     name: Build docs and check links
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:

@@ -87,7 +87,7 @@ repos:
         additional_dependencies:
           - hatchling==1.33.0
 
-  - repo: https://github.com/rhysd/actionlint
-    rev: v1.7.12
+  - repo: https://github.com/mxr/mirrors-arbitre
+    rev: v3.2.0
     hooks:
-      - id: actionlint
+      - id: arbitre

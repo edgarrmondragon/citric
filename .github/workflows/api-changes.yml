@@ -28,6 +28,7 @@ jobs:
   check-api-changes:
     name: Check API Changes
     runs-on: ubuntu-slim
+    timeout-minutes: 10
     env:
       NOXSESSION: api
     steps:

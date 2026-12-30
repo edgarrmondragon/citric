@@ -260,6 +260,7 @@ table_format = "long"
 
 [tool.typos]
 [tool.typos.default]
+extend-words.arbitre = "arbitre"  # https://github.com/mxr/mirrors-arbitre
 extend-words.astroid = "astroid"  # https://pypi.org/project/astroid/
 extend-words.certifi = "certifi"  # https://pypi.org/project/certifi/
 extend-words.erronous = "erronous"  # This is a typo in a LimeSurvey API field name
