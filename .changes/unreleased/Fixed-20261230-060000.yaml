@@ -1,0 +1,5 @@
+kind: Fixed
+body: Raise `LimeSurveyStatusError` in `Client.mail_registered_participants` and `Client.remind_participants` for all error statuses, like `No permission` and `Invalid session key`, instead of returning them as a successful outcome
+time: 2026-12-30T06:00:00.000000Z
+custom:
+    Issue: "1972"
