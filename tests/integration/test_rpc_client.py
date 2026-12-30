@@ -1792,8 +1792,8 @@ def test_cpdb(
     # https://github.com/LimeSurvey/LimeSurvey/commit/072449e7b87f94ca6c69771e98abcd56435e9697
     # https://github.com/LimeSurvey/LimeSurvey/commit/4cd281828422abf94468052016eba8897d5ec9aa
     if (
-        # 6.17.19 and later 6.x
-        server_version.major == 6 and server_version >= (6, 17, 19)
+        # Any 6.x version after 6.17.19
+        server_version.major == 6 and server_version > (6, 17, 19)
     ) or (
         # 7.9.0 and later
         server_version >= (7, 9, 0)
