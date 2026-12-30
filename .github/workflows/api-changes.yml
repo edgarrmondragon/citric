@@ -15,11 +15,11 @@ concurrency:
 env:
   FORCE_COLOR: 1
   # renovate: datasource=pypi depName=griffecli
-  GRIFFECLI_VERSION: 2.5.0
+  GRIFFECLI_VERSION: ~=2.5.0
   # renovate: datasource=pypi depName=nox
   NOX_VERSION: 2026.10.20
   # renovate: datasource=pypi depName=uv
-  UV_VERSION: 0.14.0
+  UV_VERSION: ~=0.14.0
 
 permissions:  # added using https://github.com/step-security/secure-repo
   contents: read
