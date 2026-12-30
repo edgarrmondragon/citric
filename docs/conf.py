@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 import citric
 
@@ -76,7 +76,7 @@ nitpick_ignore = {
 # -- Options for HTML output -----------------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-html_favicon: Final[str] = "static/pythons.svg"
+html_favicon = "static/pythons.svg"
 html_theme = "furo"
 html_static_path = ["static"]
 html_theme_options = {

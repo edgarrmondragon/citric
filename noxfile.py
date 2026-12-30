@@ -5,7 +5,7 @@
 # /// script
 # dependencies = [
 #   "nox>=2026.8.17",
-#   "yamlstar>=0.1.28",
+#   "ryaml>=0.6.1",
 # ]
 # ///
 
@@ -18,13 +18,12 @@ import shutil
 from pathlib import Path
 
 import nox
-import yamlstar
+import ryaml
 
 GH_ACTIONS_ENV_VAR = "GITHUB_ACTIONS"
 FORCE_COLOR = "FORCE_COLOR"
 
-ys = yamlstar.YAMLStar()
-readthedocs_config = ys.load(Path(".readthedocs.yaml").read_text(encoding="utf-8"))
+readthedocs_config = ryaml.loads(Path(".readthedocs.yaml").read_text(encoding="utf-8"))
 DOCS_PYTHON = readthedocs_config["build"]["tools"]["python"]
 
 PYPROJECT = nox.project.load_toml()
