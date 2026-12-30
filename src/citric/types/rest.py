@@ -1137,6 +1137,12 @@ class RESTEffectivePermissions(TypedDict):
     .. minlimesurveyattribute:: 7.16.0
     """
 
+    scriptUpdate: NotRequired[bool]
+    """Whether the user can update the scripts of the survey's questions.
+
+    .. minlimesurveyattribute:: 7.17.0
+    """
+
     surveyContentCreate: NotRequired[bool]
     """Whether the user can add content to the survey.
 
