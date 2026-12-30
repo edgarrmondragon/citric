@@ -51,7 +51,7 @@ jobs:
     - name: Install tools
       run: |
         uv tool install --with nox=="${NOX_VERSION}" nox
-        uv tool install --with griffecli=="${GRIFFECLI_VERSION}" griffecli
+        uv tool install --with griffecli"${GRIFFECLI_VERSION}" griffecli
         uv tool list
       env:
         NOX_VERSION: ${{ env.NOX_VERSION }}
